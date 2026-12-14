@@ -48,24 +48,14 @@ fun KoraBrandLogo(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
+        Image(
+            painter = painterResource(id = R.drawable.kora_logo),
+            contentDescription = "Kora logo",
             modifier = Modifier
-                .size(if (compact) 32.dp else 36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(KoraPurplePrimary, KoraPurpleAccent)
-                    )
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Storefront,
-                contentDescription = "Kora brand logo",
-                tint = KoraWhite,
-                modifier = Modifier.size(if (compact) 18.dp else 20.dp),
-            )
-        }
+                .size(if (compact) 40.dp else 48.dp)
+                .clip(RoundedCornerShape(10.dp)),
+            contentScale = ContentScale.Fit,
+        )
         Column {
             Text(
                 text = "Kora",
