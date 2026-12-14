@@ -19,7 +19,6 @@ jobs:
     name: Build debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -51,53 +50,11 @@ jobs:
         run: |
           set -euo pipefail
           if [[ ! -f debug.keystore ]]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
           test -s debug.keystore
 
-      - name: Validate required Supabase secrets
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          SUPABASE_CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
-          if [[ -z "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]]; then
-            SUPABASE_CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
-          fi
-
-          missing=()
-          [[ -n "${SUPABASE_URL//[[:space:]]/}" ]] || missing+=("SUPABASE_URL")
-          [[ -n "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]] || missing+=("SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY")
-
-          if (( ${#missing[@]} > 0 )); then
-            printf 'ERROR: Missing required GitHub Actions secret(s): %s\n' "${missing[*]}" >&2
-            echo "Add them under Settings > Secrets and variables > Actions, then rerun this workflow." >&2
-            exit 1
-          fi
-
-          if [[ ! "$SUPABASE_URL" =~ ^https://[^/[:space:]]+ ]]; then
-            echo "ERROR: SUPABASE_URL must be a valid HTTPS Supabase project URL." >&2
-            exit 1
-          fi
-
-          if [[ "$SUPABASE_URL" == *YOUR_SUPABASE* || "$SUPABASE_CLIENT_KEY" == YOUR_* ]]; then
-            echo "ERROR: Supabase secrets contain placeholder values. Replace them with real project credentials." >&2
-            exit 1
-          fi
-          echo "Supabase URL and client key are present and passed basic validation."
-
-      - name: Prove Supabase credentials reach the configured project
+      - name: Validate Supabase secrets
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -106,32 +63,34 @@ jobs:
         run: |
           set -euo pipefail
           CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
-          if [[ -z "${CLIENT_KEY//[[:space:]]/}" ]]; then
-            CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
-          fi
+          if [[ -z "${CLIENT_KEY//[[:space:]]/}" ]]; then CLIENT_KEY="${SUPABASE_ANON_KEY:-}"; fi
+          [[ -n "${SUPABASE_URL//[[:space:]]/}" ]] || { echo "ERROR: SUPABASE_URL secret is missing." >&2; exit 1; }
+          [[ -n "${CLIENT_KEY//[[:space:]]/}" ]] || { echo "ERROR: Add SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY." >&2; exit 1; }
+          [[ "$SUPABASE_URL" =~ ^https://[^/[:space:]]+/?$ ]] || { echo "ERROR: SUPABASE_URL must be an HTTPS project URL." >&2; exit 1; }
+          [[ "$SUPABASE_URL" != *YOUR_SUPABASE* && "$CLIENT_KEY" != YOUR_* ]] || { echo "ERROR: Replace placeholder Supabase secrets." >&2; exit 1; }
+          echo "Supabase secret names and formats validated."
 
-          # Supabase Auth's public settings endpoint validates the URL/key pair
-          # without creating a user or exposing credentials in the logs.
-          RESPONSE="$(mktemp)"
-          trap 'rm -f "$RESPONSE"' EXIT
-          HTTP_CODE="$(curl --silent --show-error --location --max-time 25 \
-            --output "$RESPONSE" --write-out '%{http_code}' \
-            --header "apikey: $CLIENT_KEY" \
-            --header "Accept: application/json" \
-            "$SUPABASE_URL/auth/v1/settings")"
-
-          if [[ "$HTTP_CODE" != "200" ]]; then
-            echo "ERROR: Supabase connectivity/key validation failed (HTTP $HTTP_CODE)." >&2
-            echo "Check that SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (or SUPABASE_ANON_KEY) belong to the same Supabase project." >&2
+      - name: Verify Supabase Auth project connection
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
+          if [[ -z "${CLIENT_KEY//[[:space:]]/}" ]]; then CLIENT_KEY="${SUPABASE_ANON_KEY:-}"; fi
+          BODY="$(mktemp)"
+          trap 'rm -f "$BODY"' EXIT
+          CODE="$(curl --silent --show-error --location --max-time 25 --output "$BODY" --write-out '%{http_code}' --header "apikey: $CLIENT_KEY" --header "Accept: application/json" "${SUPABASE_URL%/}/auth/v1/settings")"
+          if [[ "$CODE" != "200" ]]; then
+            echo "ERROR: Supabase rejected the URL/key check (HTTP $CODE). Confirm both secrets belong to the same project." >&2
             exit 1
           fi
-          if ! grep -Eq '"(external|mailer|disable_signup|site_url|uri_allow_list)"' "$RESPONSE"; then
-            echo "ERROR: Supabase Auth returned an unexpected response; refusing to build." >&2
-            exit 1
-          fi
-          echo "Supabase Auth endpoint responded successfully for the configured project."
+          grep -Eq '"(external|mailer|disable_signup|site_url|uri_allow_list)"' "$BODY" || { echo "ERROR: Unexpected Supabase Auth response." >&2; exit 1; }
+          echo "Supabase Auth endpoint responded successfully."
 
-      - name: Verify app source actually wires Supabase Auth and config
+      - name: Verify source code uses Supabase authentication
         shell: bash
         run: |
           set -euo pipefail
@@ -139,14 +98,9 @@ jobs:
           API="app/src/main/java/com/example/data/remote/SupabaseApi.kt"
           REPOSITORY="app/src/main/java/com/example/data/repository/KoraRepository.kt"
           GRADLE="app/build.gradle.kts"
-
           for file in "$APP_CONFIG" "$API" "$REPOSITORY" "$GRADLE"; do
-            if [[ ! -s "$file" ]]; then
-              echo "ERROR: Required Supabase integration file is missing: $file" >&2
-              exit 1
-            fi
+            test -s "$file" || { echo "ERROR: Missing Supabase integration file: $file" >&2; exit 1; }
           done
-
           grep -Fq 'BuildConfig.SUPABASE_URL' "$APP_CONFIG"
           grep -Fq 'BuildConfig.SUPABASE_CLIENT_KEY' "$APP_CONFIG"
           grep -Fq 'SUPABASE_PUBLISHABLE_KEY' "$GRADLE"
@@ -157,7 +111,7 @@ jobs:
           grep -Fq 'client.authApi.signInWithPassword(' "$REPOSITORY"
           grep -Fq 'AppConfig.supabaseUrl' "$API"
           grep -Fq 'AppConfig.supabaseClientKey' "$API"
-          echo "Supabase URL/key wiring, Auth endpoints, and repository login/signup calls are present."
+          echo "Source checks passed: config, Supabase Auth routes, login and signup calls."
 
       - name: Configure app environment
         env:
@@ -168,43 +122,32 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SUPABASE_CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
-          if [[ -z "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]]; then
-            SUPABASE_CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
-          fi
-          test -n "${SUPABASE_CLIENT_KEY//[[:space:]]/}"
-
-          escape_value() {
-            printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
-          }
+          CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
+          if [[ -z "${CLIENT_KEY//[[:space:]]/}" ]]; then CLIENT_KEY="${SUPABASE_ANON_KEY:-}"; fi
+          test -n "$CLIENT_KEY"
           {
-            printf 'SUPABASE_URL="%s"\n' "$(escape_value "$SUPABASE_URL")"
-            printf 'SUPABASE_PUBLISHABLE_KEY="%s"\n' "$(escape_value "${SUPABASE_PUBLISHABLE_KEY:-}")"
-            printf 'SUPABASE_ANON_KEY="%s"\n' "$(escape_value "${SUPABASE_ANON_KEY:-}")"
-            printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
+            printf 'SUPABASE_URL=%s\n' "${SUPABASE_URL%/}"
+            printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "${SUPABASE_PUBLISHABLE_KEY:-}"
+            printf 'SUPABASE_ANON_KEY=%s\n' "${SUPABASE_ANON_KEY:-}"
+            printf 'FLUTTERWAVE_PUBLIC_KEY=%s\n' "${FLUTTERWAVE_PUBLIC_KEY:-}"
           } > .env
           chmod 600 .env
-          grep -q '^SUPABASE_URL="https://' .env
-          grep -Eq '^SUPABASE_(PUBLISHABLE|ANON)_KEY=".' .env
+          grep -q '^SUPABASE_URL=https://' .env
+          grep -Eq '^SUPABASE_(PUBLISHABLE|ANON)_KEY=.' .env
 
-      - name: Verify generated configuration inputs
+      - name: Verify generated configuration
         shell: bash
         run: |
           set -euo pipefail
           test -s .env
-          for key in SUPABASE_URL FLUTTERWAVE_PUBLIC_KEY; do
-            if ! grep -q "^${key}=" .env; then
-              echo "ERROR: .env is missing ${key}" >&2
-              exit 1
-            fi
-          done
-          grep -Eq '^SUPABASE_(PUBLISHABLE|ANON)_KEY=".' .env
-          echo "Supabase configuration entries exist. Secret values are intentionally not printed."
+          grep -q '^SUPABASE_URL=https://' .env
+          grep -Eq '^SUPABASE_(PUBLISHABLE|ANON)_KEY=.' .env
+          echo "Gradle input contains the required Supabase URL and client key."
 
-      - name: Build APK (fresh, without stale Gradle task cache)
+      - name: Build APK
         run: ./gradlew --no-daemon --stacktrace clean :app:assembleDebug --no-build-cache --rerun-tasks
 
-      - name: Verify Supabase credentials are embedded in the APK
+      - name: Verify Supabase credentials are inside the APK
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -213,44 +156,17 @@ jobs:
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-
+          test -s "$APK" || { echo "ERROR: APK was not produced." >&2; exit 1; }
           CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
-          if [[ -z "${CLIENT_KEY//[[:space:]]/}" ]]; then
-            CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
-          fi
-
+          if [[ -z "${CLIENT_KEY//[[:space:]]/}" ]]; then CLIENT_KEY="${SUPABASE_ANON_KEY:-}"; fi
           DEX_TEXT="$(mktemp)"
           trap 'rm -f "$DEX_TEXT"' EXIT
-          unzip -Z1 "$APK" | grep -Eq '^classes([0-9]+)?\.dex
-        with:
-          name: Kora-debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
- || {
-            echo "ERROR: APK contains no DEX bytecode." >&2
-            exit 1
-          }
-          while IFS= read -r dex; do
-            unzip -p "$APK" "$dex" >> "$DEX_TEXT"
-          done < <(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex
-        with:
-          name: Kora-debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-)
-
-          if ! strings "$DEX_TEXT" | grep -Fq -- "$SUPABASE_URL"; then
-            echo "ERROR: Built APK does not contain the configured Supabase URL." >&2
-            exit 1
-          fi
-          if ! strings "$DEX_TEXT" | grep -Fq -- "$CLIENT_KEY"; then
-            echo "ERROR: Built APK does not contain the selected Supabase client key." >&2
-            exit 1
-          fi
-          echo "Verified: configured Supabase URL and selected public client key are embedded in the APK."
+          DEX_FILES="$(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?[.]dex$' || true)"
+          [[ -n "$DEX_FILES" ]] || { echo "ERROR: APK has no DEX bytecode." >&2; exit 1; }
+          while IFS= read -r dex; do unzip -p "$APK" "$dex" >> "$DEX_TEXT"; done <<< "$DEX_FILES"
+          strings "$DEX_TEXT" | grep -Fq -- "${SUPABASE_URL%/}" || { echo "ERROR: Supabase URL is not embedded in the compiled APK." >&2; exit 1; }
+          strings "$DEX_TEXT" | grep -Fq -- "$CLIENT_KEY" || { echo "ERROR: Supabase client key is not embedded in the compiled APK." >&2; exit 1; }
+          echo "APK verification passed: Supabase URL and public client key are compiled into the app."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
