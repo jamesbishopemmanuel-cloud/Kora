@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kora-android-{{ github.ref }}
+  group: kora-android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -65,9 +65,9 @@ jobs:
 
       - name: Validate required Supabase secrets
         env:
-          SUPABASE_URL: {{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: {{ secrets.SUPABASE_ANON_KEY }}
-          SUPABASE_PUBLISHABLE_KEY: {{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         shell: bash
         run: |
           set -euo pipefail
@@ -99,10 +99,10 @@ jobs:
 
       - name: Configure app environment
         env:
-          SUPABASE_URL: {{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: {{ secrets.SUPABASE_ANON_KEY }}
-          SUPABASE_PUBLISHABLE_KEY: {{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-          FLUTTERWAVE_PUBLIC_KEY: {{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
