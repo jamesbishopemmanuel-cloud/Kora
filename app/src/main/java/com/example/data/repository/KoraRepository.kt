@@ -65,41 +65,48 @@ class KoraRepository(
         role: String,
         storeName: String?,
     ): Result<UserProfile?> = safeCall {
+        val normalizedEmail = email.trim().lowercase()
         val cleanHandle = username.trim().lowercase().replace(Regex("[^a-z0-9_-]"), "")
-        val res = client.authApi.signUp(
+        require(cleanHandle.length >= 3) { "Choose a username with at least 3 characters." }
+        require(role == "creator" || role == "customer") { "Choose a valid Kora account type." }
+
+        val response = client.authApi.signUp(
             SignUpRequest(
-                email = email.trim(),
+                email = normalizedEmail,
                 password = password,
                 data = mapOf(
                     "full_name" to fullName.trim(),
                     "username" to cleanHandle,
                     "role" to role,
+                    "store_name" to (storeName?.trim().orEmpty()),
                 ),
             )
         )
-        val user = res.user
-        val token = res.accessToken
-        if (user != null && !token.isNullOrBlank()) {
+        val user = response.user
+            ?: throw IllegalStateException("Supabase returned no user for this signup. Check the project URL, public key, and Auth settings.")
+        val accessToken = response.accessToken
+        if (accessToken.isNullOrBlank()) {
+            // Supabase has accepted the account, but email confirmation is required
+            // before it issues an authenticated session.
+            null
+        } else {
             sessionStorage.saveSession(
-                accessToken = token,
-                refreshToken = res.refreshToken.orEmpty(),
+                accessToken = accessToken,
+                refreshToken = response.refreshToken.orEmpty(),
                 userId = user.id,
-                email = user.email ?: email.trim(),
+                email = user.email ?: normalizedEmail,
             )
-            val created = client.restApi.upsertProfile(
+            client.restApi.upsertProfile(
                 ProfileUpsert(
                     id = user.id,
-                    email = user.email ?: email.trim(),
+                    email = user.email ?: normalizedEmail,
                     fullName = fullName.trim(),
-                    username = cleanHandle.ifBlank { "user_${user.id.take(6)}" },
+                    username = cleanHandle,
                     role = role,
-                    storeName = if (role == "creator") storeName?.ifBlank { "$fullName's Store" } else null,
+                    storeName = if (role == "creator") storeName?.trim()?.ifBlank { "$fullName's Store" } else null,
                     storeDescription = if (role == "creator") "Digital products, guides, and memberships by $fullName." else null,
                 )
-            )
-            created.firstOrNull()
-        } else {
-            null // Email confirmation required before session starts
+            ).firstOrNull() ?: throw IllegalStateException("Supabase created your account but did not return its Kora profile.")
         }
     }
 
@@ -115,26 +122,37 @@ class KoraRepository(
             userId = user.id,
             email = user.email ?: email.trim(),
         )
-        ensureProfile(user.id, user.email ?: email.trim())
+        ensureProfile(user.id, user.email ?: email.trim(), user.userMetadata)
     }
 
-    private suspend fun ensureProfile(userId: String, email: String, displayName: String? = null): UserProfile {
+    private suspend fun ensureProfile(
+        userId: String,
+        email: String,
+        metadata: Map<String, String> = emptyMap(),
+    ): UserProfile {
         val existing = client.restApi.getProfiles(idFilter = "eq.$userId")
         if (existing.isNotEmpty()) return existing.first()
-        val name = displayName.takeIf { !it.isNullOrBlank() } ?: email.substringBefore("@").replaceFirstChar { it.uppercase() }
-        val baseUsername = email.substringBefore("@").lowercase().replace(Regex("[^a-z0-9]"), "").ifBlank { "creator" }
-        val handle = "${baseUsername}_${userId.take(4)}"
+
+        val name = metadata["full_name"]?.trim()?.takeIf { it.isNotBlank() }
+            ?: email.substringBefore("@").replaceFirstChar { it.uppercase() }
+        val requestedHandle = metadata["username"]?.trim()?.lowercase()
+            ?.replace(Regex("[^a-z0-9_-]"), "")
+        val handle = requestedHandle?.takeIf { it.length >= 3 }
+            ?: "${email.substringBefore("@").lowercase().replace(Regex("[^a-z0-9]"), "").ifBlank { "user" }}_${userId.take(6)}"
+        val role = metadata["role"]?.takeIf { it == "creator" || it == "customer" } ?: "customer"
+        val requestedStore = metadata["store_name"]?.trim()?.takeIf { it.isNotBlank() }
+
         return client.restApi.upsertProfile(
             ProfileUpsert(
                 id = userId,
                 email = email,
                 fullName = name,
                 username = handle,
-                role = "creator",
-                storeName = "$name Studio",
-                storeDescription = "Welcome to my Kora digital storefront.",
+                role = role,
+                storeName = if (role == "creator") requestedStore ?: "$name's Store" else null,
+                storeDescription = if (role == "creator") "Digital products, guides, and memberships by $name." else null,
             )
-        ).first()
+        ).firstOrNull() ?: throw IllegalStateException("Supabase authenticated you, but Kora could not create your profile.")
     }
 
     suspend fun recoverPassword(email: String): Result<Unit> = safeCall {
