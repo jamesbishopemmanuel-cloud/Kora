@@ -26,7 +26,7 @@ class KoraRepository(
         if (!AppConfig.isSupabaseConfigured) {
             return@withContext Result.failure(
                 IllegalStateException(
-                    "Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY to GitHub Actions secrets, then rebuild Kora."
+                    "Supabase is not configured. Add SUPABASE_URL and either SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY to GitHub Actions secrets, then rebuild Kora."
                 )
             )
         }
@@ -202,6 +202,26 @@ class KoraRepository(
 
     // --- Storage Uploads ---
 
+    /**
+     * Validate/refresh the Supabase Auth session before any private Storage operation.
+     * Supabase Storage receives the user's JWT in Authorization and the public project
+     * key separately in the apikey header (handled by SupabaseClientProvider).
+     */
+    private suspend fun requireActiveSupabaseSession(): StoredSession {
+        val beforeRefresh = sessionStorage.current()
+        if (!beforeRefresh.isLoggedIn) {
+            throw IllegalStateException("Sign in to Kora before uploading files.")
+        }
+
+        refreshSessionIfNeeded().getOrElse { throw it }
+
+        val active = sessionStorage.current()
+        if (!active.isLoggedIn || active.userId.isNullOrBlank()) {
+            throw IllegalStateException("Your Kora session has expired. Sign in again.")
+        }
+        return active
+    }
+
     suspend fun uploadUriToBucket(
         contentResolver: ContentResolver,
         uri: Uri,
@@ -209,18 +229,43 @@ class KoraRepository(
         objectPath: String,
         mimeType: String,
     ): Result<String> = safeCall {
-        val activeSession = sessionStorage.current()
-        if (!activeSession.isLoggedIn) {
-            throw IllegalStateException("Sign in to Kora before uploading files.")
+        val activeSession = requireActiveSupabaseSession()
+        val allowedBuckets = setOf("avatars", "product-covers", "digital-assets")
+        if (bucket !in allowedBuckets) {
+            throw IllegalArgumentException("Unsupported Kora storage bucket.")
         }
+
+        val normalizedPath = objectPath.trim().trimStart('/')
+        val ownerPrefix = "${activeSession.userId}/"
+        if (normalizedPath.isBlank() ||
+            normalizedPath.startsWith("../") ||
+            normalizedPath.contains("/../") ||
+            !normalizedPath.startsWith(ownerPrefix)
+        ) {
+            throw IllegalArgumentException("Files can only be uploaded inside your own Kora storage folder.")
+        }
+
         val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalStateException("Unable to read selected file.")
+        if (bytes.isEmpty()) {
+            throw IllegalStateException("The selected file is empty.")
+        }
+
         val body = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
-        client.storageApi.uploadFile(bucket = bucket, path = objectPath, body = body)
+        client.storageApi.uploadFile(
+            bucket = bucket,
+            path = normalizedPath,
+            upsert = "true",
+            body = body,
+        )
+
         if (bucket == "digital-assets") {
-            objectPath
+            // Private product files are never exposed through a public URL.
+            normalizedPath
         } else {
-            "${AppConfig.supabaseUrl}/storage/v1/object/public/$bucket/$objectPath"
+            // Avatars and product covers use public buckets; access is still governed
+            // by the bucket's Supabase Storage configuration.
+            "${AppConfig.supabaseUrl}/storage/v1/object/public/$bucket/$normalizedPath"
         }
     }
 
