@@ -83,7 +83,21 @@ class KoraRepository(
             )
         )
         val user = response.user
-            ?: throw IllegalStateException("Supabase returned no user for this signup. Check the project URL, public key, and Auth settings.")
+            ?: throw IllegalStateException(
+                "Supabase returned a successful HTTP response without a user object. " +
+                    "Kora has not marked this signup as successful. Verify the project URL, public key, and Supabase Auth signup settings."
+            )
+
+        // Supabase intentionally returns an obfuscated user with an empty identities
+        // list for some already-registered email addresses. Do not create a profile
+        // or tell the person that a new account was created in that case.
+        if (user.identities?.isEmpty() == true) {
+            throw IllegalStateException(
+                "Supabase did not create a new account for this email. It may already be registered. " +
+                    "Try signing in or use password reset."
+            )
+        }
+
         val accessToken = response.accessToken
         if (accessToken.isNullOrBlank()) {
             // Supabase has accepted the account, but email confirmation is required
