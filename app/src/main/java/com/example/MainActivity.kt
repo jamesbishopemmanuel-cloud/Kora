@@ -310,11 +310,6 @@ fun KoraAppRoot(viewModel: KoraViewModel) {
                                         if (!needsVerif) navController.popBackStack()
                                     }
                                 },
-                                onGoogleToken = { token ->
-                                    viewModel.signInWithGoogleToken(token) {
-                                        navController.popBackStack()
-                                    }
-                                },
                                 onRecoverPassword = { viewModel.recoverPassword(it) },
                                 onResendVerification = { viewModel.resendVerification(it) },
                                 onDismissMessage = { viewModel.clearMessages() },
