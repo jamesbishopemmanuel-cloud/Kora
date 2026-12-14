@@ -158,8 +158,10 @@ val generateKoraLogoRes by tasks.registering(Copy::class) {
   rename { "kora_logo.png" }
 }
 
+// Register the generated resource directory as a concrete File. Android's
+// SourceSet API rejects Gradle Provider instances here.
 android.sourceSets.getByName("main").res.srcDir(
-  layout.buildDirectory.dir("generated/res/koraLogo")
+  layout.buildDirectory.dir("generated/res/koraLogo").get().asFile
 )
 
 tasks.named("preBuild").configure {
