@@ -148,3 +148,20 @@ dependencies {
   // "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }
+
+
+// Keep the supplied Kora logo file untouched in app/src/kora_logo.png.
+// Copy it into generated Android resources so Compose and the launcher use the exact asset.
+val generateKoraLogoRes by tasks.registering(Copy::class) {
+  from(layout.projectDirectory.file("src/kora_logo.png"))
+  into(layout.buildDirectory.dir("generated/res/koraLogo/drawable-nodpi"))
+  rename { "kora_logo.png" }
+}
+
+android.sourceSets.getByName("main").res.srcDir(
+  layout.buildDirectory.dir("generated/res/koraLogo")
+)
+
+tasks.named("preBuild").configure {
+  dependsOn(generateKoraLogoRes)
+}
