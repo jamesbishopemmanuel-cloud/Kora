@@ -31,11 +31,13 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager --install "platforms;android-36" "platforms;android-36-ext1" "build-tools;36.0.0" "platform-tools"
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
           yes | sdkmanager --licenses
 
       - name: Set up Gradle
@@ -52,10 +54,10 @@ jobs:
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
           {
-            printf 'SUPABASE_URL=%s\n' "${SUPABASE_URL:-YOUR_SUPABASE_URL}"
-            printf 'SUPABASE_ANON_KEY=%s\n' "${SUPABASE_ANON_KEY:-YOUR_SUPABASE_ANON_KEY}"
-            printf 'FLUTTERWAVE_PUBLIC_KEY=%s\n' "${FLUTTERWAVE_PUBLIC_KEY:-FLWPUBK_TEST-YOUR_KEY}"
-            printf 'GOOGLE_WEB_CLIENT_ID=%s\n' "${GOOGLE_WEB_CLIENT_ID:-YOUR_GOOGLE_WEB_CLIENT_ID}"
+            printf 'SUPABASE_URL=%s\\n' "${SUPABASE_URL:-YOUR_SUPABASE_URL}"
+            printf 'SUPABASE_ANON_KEY=%s\\n' "${SUPABASE_ANON_KEY:-YOUR_SUPABASE_ANON_KEY}"
+            printf 'FLUTTERWAVE_PUBLIC_KEY=%s\\n' "${FLUTTERWAVE_PUBLIC_KEY:-FLWPUBK_TEST-YOUR_KEY}"
+            printf 'GOOGLE_WEB_CLIENT_ID=%s\\n' "${GOOGLE_WEB_CLIENT_ID:-YOUR_GOOGLE_WEB_CLIENT_ID}"
           } > .env
 
       - name: Build APK
