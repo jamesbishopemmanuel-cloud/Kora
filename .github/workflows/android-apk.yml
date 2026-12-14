@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kora-android-${{ github.ref }}
+  group: kora-android-{{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -51,23 +51,23 @@ jobs:
         run: |
           set -euo pipefail
           if [[ ! -f debug.keystore ]]; then
-            keytool -genkeypair -v \\
-              -keystore debug.keystore \\
-              -storepass android \\
-              -alias androiddebugkey \\
-              -keypass android \\
-              -keyalg RSA \\
-              -keysize 2048 \\
-              -validity 10000 \\
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
           test -s debug.keystore
 
       - name: Validate required Supabase secrets
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: {{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: {{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: {{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         shell: bash
         run: |
           set -euo pipefail
@@ -81,7 +81,7 @@ jobs:
           [[ -n "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]] || missing+=("SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY")
 
           if (( ${#missing[@]} > 0 )); then
-            printf 'ERROR: Missing required GitHub Actions secret(s): %s\\n' "${missing[*]}" >&2
+            printf 'ERROR: Missing required GitHub Actions secret(s): %s\n' "${missing[*]}" >&2
             echo "Add them under Settings > Secrets and variables > Actions, then rerun this workflow." >&2
             exit 1
           fi
@@ -95,15 +95,14 @@ jobs:
             echo "ERROR: Supabase secrets contain placeholder values. Replace them with real project credentials." >&2
             exit 1
           fi
-
           echo "Supabase URL and client key are present and passed basic validation."
 
       - name: Configure app environment
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-          FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
+          SUPABASE_URL: {{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: {{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: {{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          FLUTTERWAVE_PUBLIC_KEY: {{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
@@ -114,13 +113,13 @@ jobs:
           test -n "${SUPABASE_CLIENT_KEY//[[:space:]]/}"
 
           escape_value() {
-            printf '%s' "$1" | sed 's/\\\\/\\\\\\\\/g; s/"/\\\\"/g'
+            printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
           }
           {
-            printf 'SUPABASE_URL="%s"\\n' "$(escape_value "$SUPABASE_URL")"
-            printf 'SUPABASE_PUBLISHABLE_KEY="%s"\\n' "$(escape_value "${SUPABASE_PUBLISHABLE_KEY:-}")"
-            printf 'SUPABASE_ANON_KEY="%s"\\n' "$(escape_value "${SUPABASE_ANON_KEY:-}")"
-            printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
+            printf 'SUPABASE_URL="%s"\n' "$(escape_value "$SUPABASE_URL")"
+            printf 'SUPABASE_PUBLISHABLE_KEY="%s"\n' "$(escape_value "${SUPABASE_PUBLISHABLE_KEY:-}")"
+            printf 'SUPABASE_ANON_KEY="%s"\n' "$(escape_value "${SUPABASE_ANON_KEY:-}")"
+            printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
           } > .env
           chmod 600 .env
           grep -q '^SUPABASE_URL="https://' .env
