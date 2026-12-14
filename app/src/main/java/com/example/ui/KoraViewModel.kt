@@ -293,7 +293,7 @@ class KoraViewModel(
                         _uiState.update {
                             it.copy(
                                 isBusy = false,
-                                authNotice = "Verification email sent to $email. Confirm your email to sign in.",
+                                authNotice = "Supabase accepted your signup. If email confirmation is enabled, check your inbox and spam folder before signing in. If no message arrives, your Supabase Auth email delivery settings need attention.",
                             )
                         }
                         onSuccess(true)
