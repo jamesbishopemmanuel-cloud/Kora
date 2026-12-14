@@ -8,8 +8,12 @@ object AppConfig {
     val supabaseUrl: String
         get() = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
 
+    // New Supabase publishable keys are preferred; legacy anon keys remain supported.
+    val supabaseClientKey: String
+        get() = BuildConfig.SUPABASE_CLIENT_KEY.trim()
+
     val supabaseAnonKey: String
-        get() = BuildConfig.SUPABASE_ANON_KEY.trim()
+        get() = supabaseClientKey
 
     val flutterwavePublicKey: String
         get() = BuildConfig.FLUTTERWAVE_PUBLIC_KEY.trim()
@@ -17,8 +21,8 @@ object AppConfig {
     val isSupabaseConfigured: Boolean
         get() = supabaseUrl.startsWith("https://") &&
             !supabaseUrl.contains("YOUR_SUPABASE") &&
-            supabaseAnonKey.isNotBlank() &&
-            !supabaseAnonKey.startsWith("YOUR_")
+            supabaseClientKey.isNotBlank() &&
+            !supabaseClientKey.startsWith("YOUR_")
 
     val isFlutterwaveConfigured: Boolean
         get() = flutterwavePublicKey.startsWith("FLWPUBK")
