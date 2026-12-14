@@ -9,7 +9,6 @@ import com.example.data.model.*
 import com.example.data.remote.SupabaseClientProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -117,25 +116,6 @@ class KoraRepository(
             email = user.email ?: email.trim(),
         )
         ensureProfile(user.id, user.email ?: email.trim())
-    }
-
-    suspend fun signInWithGoogleIdToken(idToken: String): Result<UserProfile> = withContext(Dispatchers.IO) {
-        try {
-            val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(idToken, null)
-            val authResult = com.google.firebase.auth.FirebaseAuth.getInstance().signInWithCredential(credential).await()
-            val firebaseUser = authResult.user ?: throw IllegalStateException("Firebase Google Sign-In failed.")
-            val token = firebaseUser.getIdToken(true).await().token ?: "firebase_token"
-            sessionStorage.saveSession(
-                accessToken = token,
-                refreshToken = "firebase_refresh",
-                userId = firebaseUser.uid,
-                email = firebaseUser.email.orEmpty(),
-            )
-            val profile = ensureProfile(firebaseUser.uid, firebaseUser.email.orEmpty(), firebaseUser.displayName)
-            Result.success(profile)
-        } catch (e: Exception) {
-            Result.failure(IllegalStateException(e.localizedMessage ?: "Google Sign-In failed"))
-        }
     }
 
     private suspend fun ensureProfile(userId: String, email: String, displayName: String? = null): UserProfile {
