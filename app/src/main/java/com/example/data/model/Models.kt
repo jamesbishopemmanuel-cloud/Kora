@@ -9,6 +9,13 @@ data class AuthUserDto(
     val email: String? = null,
     @Json(name = "email_confirmed_at") val emailConfirmedAt: String? = null,
     @Json(name = "user_metadata") val userMetadata: Map<String, String> = emptyMap(),
+    // Supabase may return an obfuscated user with no identities when an email is already registered.
+    val identities: List<AuthIdentityDto>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class AuthIdentityDto(
+    @Json(name = "identity_id") val identityId: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
