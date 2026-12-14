@@ -310,22 +310,6 @@ class KoraViewModel(
         }
     }
 
-    fun signInWithGoogleToken(idToken: String, onSuccess: () -> Unit) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, errorBanner = null) }
-            repository.signInWithGoogleIdToken(idToken)
-                .onSuccess { profile ->
-                    _uiState.update { it.copy(isBusy = false, currentProfile = profile, successBanner = "Signed in with Google") }
-                    loadUserWorkspace(profile)
-                    refreshMarketplace()
-                    onSuccess()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(isBusy = false, errorBanner = err.message) }
-                }
-        }
-    }
-
     fun recoverPassword(email: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, errorBanner = null, authNotice = null) }
