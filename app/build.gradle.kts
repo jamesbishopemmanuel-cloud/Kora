@@ -41,7 +41,6 @@ android {
     buildConfigField("String", "SUPABASE_URL", javaStringLiteral(envValue("SUPABASE_URL")))
     buildConfigField("String", "SUPABASE_ANON_KEY", javaStringLiteral(envValue("SUPABASE_ANON_KEY")))
     buildConfigField("String", "FLUTTERWAVE_PUBLIC_KEY", javaStringLiteral(envValue("FLUTTERWAVE_PUBLIC_KEY")))
-    buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", javaStringLiteral(envValue("GOOGLE_WEB_CLIENT_ID")))
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -123,10 +122,6 @@ dependencies {
   implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
   implementation(libs.firebase.firestore)
-  implementation(libs.firebase.auth)
-  implementation(libs.androidx.credentials)
-  implementation(libs.androidx.credentials.play.services)
-  implementation(libs.googleid)
   // implementation(libs.firebase.appcheck.recaptcha)
   // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
