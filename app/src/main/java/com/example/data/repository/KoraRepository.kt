@@ -27,7 +27,7 @@ class KoraRepository(
         if (!AppConfig.isSupabaseConfigured) {
             return@withContext Result.failure(
                 IllegalStateException(
-                    "Supabase is not configured. Set SUPABASE_URL, SUPABASE_ANON_KEY, and PAYSTACK_PUBLIC_KEY in AI Studio Secrets."
+                    "Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY to GitHub Actions secrets, then rebuild Kora."
                 )
             )
         }
@@ -229,6 +229,10 @@ class KoraRepository(
         objectPath: String,
         mimeType: String,
     ): Result<String> = safeCall {
+        val activeSession = sessionStorage.current()
+        if (!activeSession.isLoggedIn) {
+            throw IllegalStateException("Sign in to Kora before uploading files.")
+        }
         val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalStateException("Unable to read selected file.")
         val body = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
