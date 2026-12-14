@@ -1,7 +1,6 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.util.Properties
 
-
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -19,24 +18,24 @@ android {
     targetSdk = 36
     versionCode = 1
     versionName = "1.0"
-
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    // Read CI-generated .env values and emit valid Java string literals.
+    // Read the CI-generated .env file. Prefer the modern publishable key,
+    // while keeping compatibility with projects that still use the legacy anon key.
     val appEnv = Properties()
     val envFile = rootProject.file(".env")
     if (envFile.isFile) {
       envFile.inputStream().use { stream -> appEnv.load(stream) }
     }
     fun envValue(name: String): String =
-      appEnv.getProperty(name, "").trim().removeSurrounding("\\\"")
+      appEnv.getProperty(name, "").trim().removeSurrounding("\"")
 
     fun javaStringLiteral(value: String): String =
-      "\\\"" + value
-        .replace("\\\\", "\\\\\\\\")
-        .replace("\\\"", "\\\\\\"")
-        .replace("\\n", "\\\\n")
-        .replace("\\r", "\\\\r") + "\\\""
+      "\"" + value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r") + "\""
 
     val supabasePublishableKey = envValue("SUPABASE_PUBLISHABLE_KEY")
     val supabaseAnonKey = envValue("SUPABASE_ANON_KEY")
@@ -47,8 +46,8 @@ android {
     buildConfigField("String", "FLUTTERWAVE_PUBLIC_KEY", javaStringLiteral(envValue("FLUTTERWAVE_PUBLIC_KEY")))
   }
 
-  // Do not remove or modify these signingConfigs. They are necessary for building, installing,
-  // and updating Android apps in AI Studio.
+  // Do not remove or modify these signingConfigs. They are necessary for building,
+  // installing, and updating Android apps in AI Studio.
   signingConfigs {
     create("release") {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
@@ -70,13 +69,9 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
@@ -138,7 +133,6 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.moshi.kotlin.codegen)
 }
-
 
 // Keep the supplied Kora logo file untouched in app/src/kora_logo.png.
 val generateKoraLogoRes by tasks.registering(Copy::class) {
