@@ -97,6 +97,68 @@ jobs:
           fi
           echo "Supabase URL and client key are present and passed basic validation."
 
+      - name: Prove Supabase credentials reach the configured project
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
+          if [[ -z "${CLIENT_KEY//[[:space:]]/}" ]]; then
+            CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
+          fi
+
+          # Supabase Auth's public settings endpoint validates the URL/key pair
+          # without creating a user or exposing credentials in the logs.
+          RESPONSE="$(mktemp)"
+          trap 'rm -f "$RESPONSE"' EXIT
+          HTTP_CODE="$(curl --silent --show-error --location --max-time 25 \\
+            --output "$RESPONSE" --write-out '%{http_code}' \\
+            --header "apikey: $CLIENT_KEY" \\
+            --header "Accept: application/json" \\
+            "$SUPABASE_URL/auth/v1/settings")"
+
+          if [[ "$HTTP_CODE" != "200" ]]; then
+            echo "ERROR: Supabase connectivity/key validation failed (HTTP $HTTP_CODE)." >&2
+            echo "Check that SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (or SUPABASE_ANON_KEY) belong to the same Supabase project." >&2
+            exit 1
+          fi
+          if ! grep -Eq '"(external|mailer|disable_signup|site_url|uri_allow_list)"' "$RESPONSE"; then
+            echo "ERROR: Supabase Auth returned an unexpected response; refusing to build." >&2
+            exit 1
+          fi
+          echo "Supabase Auth endpoint responded successfully for the configured project."
+
+      - name: Verify app source actually wires Supabase Auth and config
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_CONFIG="app/src/main/java/com/example/core/AppConfig.kt"
+          API="app/src/main/java/com/example/data/remote/SupabaseApi.kt"
+          REPOSITORY="app/src/main/java/com/example/data/repository/KoraRepository.kt"
+          GRADLE="app/build.gradle.kts"
+
+          for file in "$APP_CONFIG" "$API" "$REPOSITORY" "$GRADLE"; do
+            if [[ ! -s "$file" ]]; then
+              echo "ERROR: Required Supabase integration file is missing: $file" >&2
+              exit 1
+            fi
+          done
+
+          grep -Fq 'BuildConfig.SUPABASE_URL' "$APP_CONFIG"
+          grep -Fq 'BuildConfig.SUPABASE_CLIENT_KEY' "$APP_CONFIG"
+          grep -Fq 'SUPABASE_PUBLISHABLE_KEY' "$GRADLE"
+          grep -Fq 'SUPABASE_ANON_KEY' "$GRADLE"
+          grep -Fq '@POST("auth/v1/signup")' "$API"
+          grep -Fq '@POST("auth/v1/token?grant_type=password")' "$API"
+          grep -Fq 'client.authApi.signUp(' "$REPOSITORY"
+          grep -Fq 'client.authApi.signInWithPassword(' "$REPOSITORY"
+          grep -Fq 'AppConfig.supabaseUrl' "$API"
+          grep -Fq 'AppConfig.supabaseClientKey' "$API"
+          echo "Supabase URL/key wiring, Auth endpoints, and repository login/signup calls are present."
+
       - name: Configure app environment
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -141,6 +203,54 @@ jobs:
 
       - name: Build APK (fresh, without stale Gradle task cache)
         run: ./gradlew --no-daemon --stacktrace clean :app:assembleDebug --no-build-cache --rerun-tasks
+
+      - name: Verify Supabase credentials are embedded in the APK
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+
+          CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
+          if [[ -z "${CLIENT_KEY//[[:space:]]/}" ]]; then
+            CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
+          fi
+
+          DEX_TEXT="$(mktemp)"
+          trap 'rm -f "$DEX_TEXT"' EXIT
+          unzip -Z1 "$APK" | grep -Eq '^classes([0-9]+)?\\.dex
+        with:
+          name: Kora-debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+ || {
+            echo "ERROR: APK contains no DEX bytecode." >&2
+            exit 1
+          }
+          while IFS= read -r dex; do
+            unzip -p "$APK" "$dex" >> "$DEX_TEXT"
+          done < <(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\\.dex
+        with:
+          name: Kora-debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+)
+
+          if ! strings "$DEX_TEXT" | grep -Fq -- "$SUPABASE_URL"; then
+            echo "ERROR: Built APK does not contain the configured Supabase URL." >&2
+            exit 1
+          fi
+          if ! strings "$DEX_TEXT" | grep -Fq -- "$CLIENT_KEY"; then
+            echo "ERROR: Built APK does not contain the selected Supabase client key." >&2
+            exit 1
+          fi
+          echo "Verified: configured Supabase URL and selected public client key are embedded in the APK."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
