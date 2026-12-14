@@ -81,7 +81,7 @@ jobs:
           [[ -n "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]] || missing+=("SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEY")
 
           if (( ${#missing[@]} > 0 )); then
-            printf 'ERROR: Missing required GitHub Actions secret(s): %s\\n' "${missing[*]}" >&2
+            printf 'ERROR: Missing required GitHub Actions secret(s): %s\n' "${missing[*]}" >&2
             echo "Add them under Settings > Secrets and variables > Actions, then rerun this workflow." >&2
             exit 1
           fi
@@ -117,9 +117,9 @@ jobs:
             printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
           }
           {
-            printf 'SUPABASE_URL="%s"\\n' "$(escape_value "$SUPABASE_URL")"
-            printf 'SUPABASE_ANON_KEY="%s"\\n' "$(escape_value "$SUPABASE_CLIENT_KEY")"
-            printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
+            printf 'SUPABASE_URL="%s"\n' "$(escape_value "$SUPABASE_URL")"
+            printf 'SUPABASE_ANON_KEY="%s"\n' "$(escape_value "$SUPABASE_CLIENT_KEY")"
+            printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
           } > .env
           chmod 600 .env
           grep -q '^SUPABASE_URL="https://' .env
