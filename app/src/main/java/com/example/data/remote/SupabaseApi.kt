@@ -14,6 +14,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.*
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 interface SupabaseAuthApi {
@@ -340,14 +341,27 @@ class SupabaseClientProvider(private val sessionStorage: SessionStorage) {
         val builder = original.newBuilder()
             .header("apikey", AppConfig.supabaseAnonKey)
 
-        if (!original.url.encodedPath.contains("/auth/v1/token") &&
-            !original.url.encodedPath.contains("/auth/v1/signup") &&
-            !original.url.encodedPath.contains("/auth/v1/recover")
-        ) {
-            val token = session.accessToken?.takeIf { it.isNotBlank() } ?: AppConfig.supabaseAnonKey
-            builder.header("Authorization", "Bearer $token")
-        } else {
+        val path = original.url.encodedPath
+        val isAuthBootstrapRequest =
+            path.contains("/auth/v1/token") ||
+            path.contains("/auth/v1/signup") ||
+            path.contains("/auth/v1/recover") ||
+            path.contains("/auth/v1/resend")
+        val isStorageRequest = path.startsWith("/storage/v1/")
+
+        if (isAuthBootstrapRequest) {
+            // The publishable/legacy anon key identifies the project during sign-in.
             builder.header("Authorization", "Bearer ${AppConfig.supabaseAnonKey}")
+        } else {
+            val userAccessToken = session.accessToken?.takeIf { it.isNotBlank() }
+            if (isStorageRequest && userAccessToken == null) {
+                throw IOException("Sign in to Kora before uploading files to Supabase Storage.")
+            }
+            // Authenticated REST, Functions and Storage calls use the signed-in user's JWT.
+            builder.header(
+                "Authorization",
+                "Bearer ${userAccessToken ?: AppConfig.supabaseAnonKey}"
+            )
         }
         chain.proceed(builder.build())
     }
