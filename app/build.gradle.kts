@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.Properties
 
 
 plugins {
@@ -22,9 +23,10 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     // Read CI-generated .env values and emit valid Java string literals.
-    val appEnv = java.util.Properties().apply {
-      val envFile = rootProject.file(".env")
-      if (envFile.isFile) envFile.inputStream().use { load(it) }
+    val appEnv = Properties()
+    val envFile = rootProject.file(".env")
+    if (envFile.isFile) {
+      envFile.inputStream().use { stream -> appEnv.load(stream) }
     }
     fun envValue(name: String): String =
       appEnv.getProperty(name, "").trim().removeSurrounding("\"")
