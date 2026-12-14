@@ -98,7 +98,6 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
-          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         shell: bash
         run: |
           set -euo pipefail
@@ -110,7 +109,6 @@ jobs:
             printf 'SUPABASE_URL="%s"\n' "$(escape_value "$SUPABASE_URL")"
             printf 'SUPABASE_ANON_KEY="%s"\n' "$(escape_value "$SUPABASE_ANON_KEY")"
             printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
-            printf 'GOOGLE_WEB_CLIENT_ID="%s"\n' "$(escape_value "${GOOGLE_WEB_CLIENT_ID:-}")"
           } > .env
           chmod 600 .env
           grep -q '^SUPABASE_URL="https://' .env
@@ -121,13 +119,13 @@ jobs:
         run: |
           set -euo pipefail
           test -s .env
-          for key in SUPABASE_URL SUPABASE_ANON_KEY FLUTTERWAVE_PUBLIC_KEY GOOGLE_WEB_CLIENT_ID; do
+          for key in SUPABASE_URL SUPABASE_ANON_KEY FLUTTERWAVE_PUBLIC_KEY; do
             if ! grep -q "^${key}=" .env; then
               echo "ERROR: .env is missing ${key}" >&2
               exit 1
             fi
           done
-          echo "All four .env entries exist. Values are intentionally not printed."
+          echo "All three .env entries exist. Values are intentionally not printed."
 
       - name: Build APK (fresh, without stale Gradle task cache)
         run: ./gradlew --no-daemon --stacktrace clean :app:assembleDebug --no-build-cache --rerun-tasks
