@@ -15,24 +15,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
-import androidx.credentials.GetCredentialRequest
-import com.example.core.AppConfig
 import com.example.ui.KoraUiState
 import com.example.ui.components.ConfigNoticeCard
 import com.example.ui.components.KoraBrandLogo
 import com.example.ui.components.KoraStatusBanner
 import com.example.ui.theme.*
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import kotlinx.coroutines.launch
 
 enum class AuthMode { LOGIN, SIGNUP, FORGOT_PASSWORD }
 
@@ -43,7 +36,6 @@ fun AuthScreen(
     onBack: () -> Unit,
     onSignIn: (String, String) -> Unit,
     onSignUp: (email: String, password: String, fullName: String, username: String, role: String, storeName: String) -> Unit,
-    onGoogleToken: (String) -> Unit,
     onRecoverPassword: (String) -> Unit,
     onResendVerification: (String) -> Unit,
     onDismissMessage: () -> Unit,
@@ -57,9 +49,6 @@ fun AuthScreen(
     var storeName by remember { mutableStateOf("") }
     var selectedRole by remember { mutableStateOf("creator") }
     var localError by remember { mutableStateOf<String?>(null) }
-
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -287,39 +276,6 @@ fun AuthScreen(
                     }
                 }
 
-                if (mode != AuthMode.FORGOT_PASSWORD) {
-                    HorizontalDivider(color = KoraOutline)
-                    OutlinedButton(
-                        onClick = {
-                            if (!AppConfig.isGoogleSignInConfigured) {
-                                localError = "Add GOOGLE_WEB_CLIENT_ID in AI Studio Secrets to enable Google Sign-In."
-                                return@OutlinedButton
-                            }
-                            scope.launch {
-                                try {
-                                    val cm = CredentialManager.create(context)
-                                    val googleOption = GetSignInWithGoogleOption.Builder(AppConfig.googleWebClientId).build()
-                                    val req = GetCredentialRequest.Builder().addCredentialOption(googleOption).build()
-                                    val result = cm.getCredential(context, req)
-                                    val googleCred = GoogleIdTokenCredential.createFrom(result.credential.data)
-                                    onGoogleToken(googleCred.idToken)
-                                } catch (e: Exception) {
-                                    localError = e.localizedMessage ?: "Google Sign-In cancelled."
-                                }
-                            }
-                        },
-                        enabled = !uiState.isBusy,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("google_signin_button"),
-                        shape = RoundedCornerShape(14.dp),
-                    ) {
-                        Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = KoraPurplePrimary)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Continue with Google", color = KoraInk)
-                    }
-                }
             }
         }
     }
