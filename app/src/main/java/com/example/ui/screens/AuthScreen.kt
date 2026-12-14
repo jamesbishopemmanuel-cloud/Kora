@@ -90,7 +90,7 @@ fun AuthScreen(
                         AuthMode.FORGOT_PASSWORD -> "We’ll email you a secure password reset link."
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = KoraMuted,
+                    color = KoraMutedInk,
                 )
 
                 if (mode != AuthMode.FORGOT_PASSWORD) {
@@ -183,7 +183,7 @@ fun AuthScreen(
                             modifier = Modifier.align(Alignment.End),
                         ) { Text("Forgot password?") }
                     } else {
-                        Text("Use at least 6 characters for your password.", style = MaterialTheme.typography.bodySmall, color = KoraMuted)
+                        Text("Use at least 6 characters for your password.", style = MaterialTheme.typography.bodySmall, color = KoraMutedInk)
                     }
                 }
 
@@ -251,13 +251,13 @@ fun AuthScreen(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Default.Shield, contentDescription = null, tint = KoraMuted, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Shield, contentDescription = null, tint = KoraMutedInk, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Your account is secured with Supabase authentication.", style = MaterialTheme.typography.labelSmall, color = KoraMuted)
+                    Text("Your account is secured with Supabase authentication.", style = MaterialTheme.typography.labelSmall, color = KoraMutedInk)
                 }
             }
         }
         Spacer(Modifier.height(20.dp))
-        Text("By continuing, you agree to use Kora responsibly.", style = MaterialTheme.typography.labelSmall, color = KoraMuted)
+        Text("By continuing, you agree to use Kora responsibly.", style = MaterialTheme.typography.labelSmall, color = KoraMutedInk)
     }
 }
