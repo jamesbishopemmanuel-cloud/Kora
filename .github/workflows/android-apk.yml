@@ -46,6 +46,23 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Generate Android debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f debug.keystore ]]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          test -s debug.keystore
+
       - name: Validate required Supabase secrets
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
