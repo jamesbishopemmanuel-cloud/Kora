@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -43,240 +42,222 @@ fun AuthScreen(
     var mode by remember { mutableStateOf(initialMode) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var showPassword by remember { mutableStateOf(false) }
     var fullName by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var storeName by remember { mutableStateOf("") }
-    var selectedRole by remember { mutableStateOf("creator") }
+    var role by remember { mutableStateOf("creator") }
+    var showPassword by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
 
+    val validEmail = email.trim().let { it.contains("@") && it.substringAfter("@").contains(".") }
+    val canSubmit = !uiState.isBusy && uiState.isSupabaseConfigured &&
+        validEmail && (mode == AuthMode.FORGOT_PASSWORD || password.length >= 6) &&
+        (mode != AuthMode.SIGNUP || (fullName.trim().length >= 2 && username.trim().length >= 3))
+
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(KoraSurface)
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+        modifier = Modifier.fillMaxSize().background(KoraSurface)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .minimumInteractiveComponentSize()
-                    .testTag("auth_back_button"),
-            ) {
+        Box(Modifier.widthIn(max = 500.dp).fillMaxWidth().height(48.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart).testTag("auth_back_button")) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             KoraBrandLogo(modifier = Modifier.align(Alignment.Center), compact = true)
         }
 
-        Spacer(Modifier.height(16.dp))
-
-        if (!uiState.isSupabaseConfigured) {
-            ConfigNoticeCard(modifier = Modifier.widthIn(max = 520.dp))
-            Spacer(Modifier.height(16.dp))
-        }
-
-        KoraStatusBanner(
-            message = localError ?: uiState.errorBanner ?: uiState.authNotice,
-            isError = localError != null || uiState.errorBanner != null,
-            onDismiss = {
-                localError = null
-                onDismissMessage()
-            },
-            modifier = Modifier.widthIn(max = 520.dp),
-        )
-
-        Spacer(Modifier.height(12.dp))
-
+        Spacer(Modifier.height(24.dp))
         Surface(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+            modifier = Modifier.widthIn(max = 500.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
             color = KoraWhite,
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, KoraOutline),
-            shadowElevation = 4.dp,
+            shadowElevation = 5.dp,
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                // Mode switcher
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = mode == AuthMode.LOGIN,
-                        onClick = { mode = AuthMode.LOGIN; localError = null },
-                        shape = SegmentedButtonDefaults.itemShape(0, 3),
-                    ) { Text("Login") }
-                    SegmentedButton(
-                        selected = mode == AuthMode.SIGNUP,
-                        onClick = { mode = AuthMode.SIGNUP; localError = null },
-                        shape = SegmentedButtonDefaults.itemShape(1, 3),
-                    ) { Text("Sign Up") }
-                    SegmentedButton(
-                        selected = mode == AuthMode.FORGOT_PASSWORD,
-                        onClick = { mode = AuthMode.FORGOT_PASSWORD; localError = null },
-                        shape = SegmentedButtonDefaults.itemShape(2, 3),
-                    ) { Text("Reset") }
-                }
-
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
-                    text = when (mode) {
-                        AuthMode.LOGIN -> "Welcome back to Kora"
-                        AuthMode.SIGNUP -> "Create your Kora account"
+                    when (mode) {
+                        AuthMode.LOGIN -> "Welcome back"
+                        AuthMode.SIGNUP -> "Create your account"
                         AuthMode.FORGOT_PASSWORD -> "Reset your password"
                     },
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = KoraInk,
                 )
+                Text(
+                    when (mode) {
+                        AuthMode.LOGIN -> "Sign in to continue to your Kora marketplace."
+                        AuthMode.SIGNUP -> "Join Kora to discover or sell digital products."
+                        AuthMode.FORGOT_PASSWORD -> "We’ll email you a secure password reset link."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = KoraMuted,
+                )
+
+                if (mode != AuthMode.FORGOT_PASSWORD) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = mode == AuthMode.LOGIN,
+                            onClick = { mode = AuthMode.LOGIN; localError = null },
+                            shape = SegmentedButtonDefaults.itemShape(0, 2),
+                        ) { Text("Sign in") }
+                        SegmentedButton(
+                            selected = mode == AuthMode.SIGNUP,
+                            onClick = { mode = AuthMode.SIGNUP; localError = null },
+                            shape = SegmentedButtonDefaults.itemShape(1, 2),
+                        ) { Text("Create account") }
+                    }
+                } else {
+                    TextButton(onClick = { mode = AuthMode.LOGIN; localError = null }) {
+                        Text("Back to sign in")
+                    }
+                }
 
                 AnimatedVisibility(visible = mode == AuthMode.SIGNUP) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Account Type", style = MaterialTheme.typography.labelLarge, color = KoraInk)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("I want to", style = MaterialTheme.typography.labelLarge, color = KoraInk)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
-                                selected = selectedRole == "creator",
-                                onClick = { selectedRole = "creator" },
-                                label = { Text("Creator / Seller") },
-                                leadingIcon = { Icon(Icons.Filled.Storefront, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                selected = role == "creator",
+                                onClick = { role = "creator" },
+                                label = { Text("Sell products") },
+                                leadingIcon = { Icon(Icons.Default.Storefront, null, Modifier.size(18.dp)) },
                             )
                             FilterChip(
-                                selected = selectedRole == "customer",
-                                onClick = { selectedRole = "customer" },
-                                label = { Text("Customer / Learner") },
-                                leadingIcon = { Icon(Icons.Filled.ShoppingBag, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                selected = role == "customer",
+                                onClick = { role = "customer" },
+                                label = { Text("Buy / learn") },
+                                leadingIcon = { Icon(Icons.Default.ShoppingBag, null, Modifier.size(18.dp)) },
                             )
                         }
-
                         OutlinedTextField(
-                            value = fullName,
-                            onValueChange = { fullName = it },
-                            label = { Text("Full Name") },
-                            leadingIcon = { Icon(Icons.Filled.PersonOutline, contentDescription = null) },
-                            singleLine = true,
+                            value = fullName, onValueChange = { fullName = it },
                             modifier = Modifier.fillMaxWidth().testTag("signup_fullname_input"),
+                            label = { Text("Full name") }, leadingIcon = { Icon(Icons.Default.PersonOutline, null) },
+                            singleLine = true, shape = RoundedCornerShape(14.dp),
                         )
-
                         OutlinedTextField(
                             value = username,
-                            onValueChange = { username = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' || ch == '-' } },
-                            label = { Text("Username / Store Handle") },
-                            supportingText = { Text("Storefront URL: kora.app/store/${username.ifBlank { "yourname" }}") },
-                            leadingIcon = { Icon(Icons.Filled.AlternateEmail, contentDescription = null) },
-                            singleLine = true,
+                            onValueChange = { username = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' || c == '-' } },
                             modifier = Modifier.fillMaxWidth().testTag("signup_username_input"),
+                            label = { Text("Username / store handle") },
+                            supportingText = { Text("Your Kora profile address") },
+                            leadingIcon = { Icon(Icons.Default.AlternateEmail, null) },
+                            singleLine = true, shape = RoundedCornerShape(14.dp),
                         )
-
-                        if (selectedRole == "creator") {
+                        if (role == "creator") {
                             OutlinedTextField(
-                                value = storeName,
-                                onValueChange = { storeName = it },
-                                label = { Text("Store Name") },
-                                leadingIcon = { Icon(Icons.Filled.Store, contentDescription = null) },
-                                singleLine = true,
+                                value = storeName, onValueChange = { storeName = it },
                                 modifier = Modifier.fillMaxWidth().testTag("signup_storename_input"),
+                                label = { Text("Store name") }, leadingIcon = { Icon(Icons.Default.Store, null) },
+                                singleLine = true, shape = RoundedCornerShape(14.dp),
                             )
                         }
                     }
                 }
 
                 OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Email Address") },
-                    leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    singleLine = true,
+                    value = email, onValueChange = { email = it },
                     modifier = Modifier.fillMaxWidth().testTag("auth_email_input"),
+                    label = { Text("Email address") }, leadingIcon = { Icon(Icons.Default.Email, null) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true, shape = RoundedCornerShape(14.dp),
                 )
 
                 if (mode != AuthMode.FORGOT_PASSWORD) {
                     OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Password") },
-                        leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                        value = password, onValueChange = { password = it },
+                        modifier = Modifier.fillMaxWidth().testTag("auth_password_input"),
+                        label = { Text("Password") }, leadingIcon = { Icon(Icons.Default.Lock, null) },
                         trailingIcon = {
                             IconButton(onClick = { showPassword = !showPassword }) {
-                                Icon(
-                                    if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                    contentDescription = "Toggle password visibility",
-                                )
+                                Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Toggle password visibility")
                             }
                         },
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("auth_password_input"),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true, shape = RoundedCornerShape(14.dp),
                     )
+                    if (mode == AuthMode.LOGIN) {
+                        TextButton(
+                            onClick = { mode = AuthMode.FORGOT_PASSWORD; localError = null },
+                            modifier = Modifier.align(Alignment.End),
+                        ) { Text("Forgot password?") }
+                    } else {
+                        Text("Use at least 6 characters for your password.", style = MaterialTheme.typography.bodySmall, color = KoraMuted)
+                    }
                 }
+
+                if (!uiState.isSupabaseConfigured) {
+                    ConfigNoticeCard(modifier = Modifier.fillMaxWidth())
+                }
+
+                KoraStatusBanner(
+                    message = localError ?: uiState.errorBanner ?: uiState.authNotice,
+                    isError = localError != null || uiState.errorBanner != null,
+                    onDismiss = { localError = null; onDismissMessage() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 Button(
                     onClick = {
                         localError = null
-                        val trimmedEmail = email.trim()
-                        if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
+                        val cleanEmail = email.trim()
+                        if (!validEmail) {
                             localError = "Enter a valid email address."
-                            return@Button
-                        }
-                        when (mode) {
+                        } else when (mode) {
                             AuthMode.LOGIN -> {
-                                if (password.length < 6) {
-                                    localError = "Password must be at least 6 characters."
-                                    return@Button
-                                }
-                                onSignIn(trimmedEmail, password)
+                                if (password.length < 6) localError = "Password must be at least 6 characters."
+                                else onSignIn(cleanEmail, password)
                             }
                             AuthMode.SIGNUP -> {
-                                if (fullName.trim().length < 2) {
-                                    localError = "Enter your full name."
-                                    return@Button
+                                when {
+                                    fullName.trim().length < 2 -> localError = "Enter your full name."
+                                    username.trim().length < 3 -> localError = "Choose a username with at least 3 characters."
+                                    password.length < 6 -> localError = "Password must be at least 6 characters."
+                                    else -> onSignUp(cleanEmail, password, fullName.trim(), username.trim(), role, storeName.trim())
                                 }
-                                if (username.trim().length < 3) {
-                                    localError = "Choose a username with at least 3 characters."
-                                    return@Button
-                                }
-                                if (password.length < 6) {
-                                    localError = "Password must be at least 6 characters."
-                                    return@Button
-                                }
-                                onSignUp(trimmedEmail, password, fullName, username, selectedRole, storeName)
                             }
-                            AuthMode.FORGOT_PASSWORD -> {
-                                onRecoverPassword(trimmedEmail)
-                            }
+                            AuthMode.FORGOT_PASSWORD -> onRecoverPassword(cleanEmail)
                         }
                     },
-                    enabled = !uiState.isBusy,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("auth_submit_button"),
+                    enabled = canSubmit,
+                    modifier = Modifier.fillMaxWidth().height(54.dp).testTag("auth_submit_button"),
                     shape = RoundedCornerShape(14.dp),
                 ) {
                     if (uiState.isBusy) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = KoraWhite, strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(20.dp), color = KoraWhite, strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
                     }
                     Text(
-                        text = when (mode) {
-                            AuthMode.LOGIN -> "Sign In"
-                            AuthMode.SIGNUP -> "Create Free Account"
-                            AuthMode.FORGOT_PASSWORD -> "Send Reset Link"
+                        when (mode) {
+                            AuthMode.LOGIN -> "Sign in securely"
+                            AuthMode.SIGNUP -> "Create Kora account"
+                            AuthMode.FORGOT_PASSWORD -> "Send reset link"
                         },
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        fontWeight = FontWeight.Bold,
                     )
                 }
 
-                if (mode == AuthMode.LOGIN && email.contains("@")) {
+                if (mode == AuthMode.LOGIN && validEmail) {
                     TextButton(
                         onClick = { onResendVerification(email.trim()) },
-                        modifier = Modifier.align(Alignment.End),
-                    ) {
-                        Text("Resend email verification")
-                    }
+                        enabled = !uiState.isBusy && uiState.isSupabaseConfigured,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) { Text("Resend verification email") }
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.Shield, contentDescription = null, tint = KoraMuted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Your account is secured with Supabase authentication.", style = MaterialTheme.typography.labelSmall, color = KoraMuted)
+                }
             }
         }
+        Spacer(Modifier.height(20.dp))
+        Text("By continuing, you agree to use Kora responsibly.", style = MaterialTheme.typography.labelSmall, color = KoraMuted)
     }
 }
