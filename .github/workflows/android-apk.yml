@@ -51,14 +51,14 @@ jobs:
         run: |
           set -euo pipefail
           if [[ ! -f debug.keystore ]]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
+            keytool -genkeypair -v \\
+              -keystore debug.keystore \\
+              -storepass android \\
+              -alias androiddebugkey \\
+              -keypass android \\
+              -keyalg RSA \\
+              -keysize 2048 \\
+              -validity 10000 \\
               -dname "CN=Android Debug,O=Android,C=US"
           fi
           test -s debug.keystore
@@ -71,17 +71,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SUPABASE_CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
+          SUPABASE_CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
           if [[ -z "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]]; then
-            SUPABASE_CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
+            SUPABASE_CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
           fi
 
           missing=()
           [[ -n "${SUPABASE_URL//[[:space:]]/}" ]] || missing+=("SUPABASE_URL")
-          [[ -n "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]] || missing+=("SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEY")
+          [[ -n "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]] || missing+=("SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY")
 
           if (( ${#missing[@]} > 0 )); then
-            printf 'ERROR: Missing required GitHub Actions secret(s): %s\n' "${missing[*]}" >&2
+            printf 'ERROR: Missing required GitHub Actions secret(s): %s\\n' "${missing[*]}" >&2
             echo "Add them under Settings > Secrets and variables > Actions, then rerun this workflow." >&2
             exit 1
           fi
@@ -107,36 +107,38 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SUPABASE_CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
+          SUPABASE_CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
           if [[ -z "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]]; then
-            SUPABASE_CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
+            SUPABASE_CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
           fi
           test -n "${SUPABASE_CLIENT_KEY//[[:space:]]/}"
 
           escape_value() {
-            printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+            printf '%s' "$1" | sed 's/\\\\/\\\\\\\\/g; s/"/\\\\"/g'
           }
           {
-            printf 'SUPABASE_URL="%s"\n' "$(escape_value "$SUPABASE_URL")"
-            printf 'SUPABASE_ANON_KEY="%s"\n' "$(escape_value "$SUPABASE_CLIENT_KEY")"
-            printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
+            printf 'SUPABASE_URL="%s"\\n' "$(escape_value "$SUPABASE_URL")"
+            printf 'SUPABASE_PUBLISHABLE_KEY="%s"\\n' "$(escape_value "${SUPABASE_PUBLISHABLE_KEY:-}")"
+            printf 'SUPABASE_ANON_KEY="%s"\\n' "$(escape_value "${SUPABASE_ANON_KEY:-}")"
+            printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
           } > .env
           chmod 600 .env
           grep -q '^SUPABASE_URL="https://' .env
-          grep -q '^SUPABASE_ANON_KEY=".' .env
+          grep -Eq '^SUPABASE_(PUBLISHABLE|ANON)_KEY=".' .env
 
       - name: Verify generated configuration inputs
         shell: bash
         run: |
           set -euo pipefail
           test -s .env
-          for key in SUPABASE_URL SUPABASE_ANON_KEY FLUTTERWAVE_PUBLIC_KEY; do
+          for key in SUPABASE_URL FLUTTERWAVE_PUBLIC_KEY; do
             if ! grep -q "^${key}=" .env; then
               echo "ERROR: .env is missing ${key}" >&2
               exit 1
             fi
           done
-          echo "All required .env entries exist. Secret values are intentionally not printed."
+          grep -Eq '^SUPABASE_(PUBLISHABLE|ANON)_KEY=".' .env
+          echo "Supabase configuration entries exist. Secret values are intentionally not printed."
 
       - name: Build APK (fresh, without stale Gradle task cache)
         run: ./gradlew --no-daemon --stacktrace clean :app:assembleDebug --no-build-cache --rerun-tasks
