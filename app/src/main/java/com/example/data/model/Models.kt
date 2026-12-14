@@ -8,6 +8,7 @@ data class AuthUserDto(
     val id: String,
     val email: String? = null,
     @Json(name = "email_confirmed_at") val emailConfirmedAt: String? = null,
+    @Json(name = "user_metadata") val userMetadata: Map<String, String> = emptyMap(),
 )
 
 @JsonClass(generateAdapter = true)
