@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Kora</string>
+    <string name="brand_tagline">Sell digital products, courses, and memberships anywhere.</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_dashboard">Studio</string>
+    <string name="nav_learning">Library</string>
+    <string name="nav_affiliates">Affiliates</string>
+    <string name="nav_account">Account</string>
+    <string name="error_config_missing">Supabase keys are not configured yet. Add SUPABASE_URL, SUPABASE_ANON_KEY, and PAYSTACK_PUBLIC_KEY in AI Studio Secrets.</string>
+    <string name="action_get_started">Get Started Free</string>
+    <string name="action_buy_now">Buy Now</string>
+    <string name="action_verify_payment">Verify Payment</string>
+</resources>

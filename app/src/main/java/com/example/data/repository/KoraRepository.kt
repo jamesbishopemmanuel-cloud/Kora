@@ -1,0 +1,522 @@
+package com.example.data.repository
+
+import android.content.ContentResolver
+import android.net.Uri
+import com.example.core.AppConfig
+import com.example.data.local.SessionStorage
+import com.example.data.local.StoredSession
+import com.example.data.model.*
+import com.example.data.remote.SupabaseClientProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import retrofit2.HttpException
+import java.util.UUID
+
+class KoraRepository(
+    private val client: SupabaseClientProvider,
+    private val sessionStorage: SessionStorage,
+) {
+    val sessionFlow: Flow<StoredSession> = sessionStorage.sessionFlow
+
+    private suspend fun <T> safeCall(block: suspend () -> T): Result<T> = withContext(Dispatchers.IO) {
+        if (!AppConfig.isSupabaseConfigured) {
+            return@withContext Result.failure(
+                IllegalStateException(
+                    "Supabase is not configured. Set SUPABASE_URL, SUPABASE_ANON_KEY, and PAYSTACK_PUBLIC_KEY in AI Studio Secrets."
+                )
+            )
+        }
+        try {
+            Result.success(block())
+        } catch (e: HttpException) {
+            val raw = e.response()?.errorBody()?.string().orEmpty()
+            val msg = parseSupabaseError(raw).ifBlank { "Request failed (${e.code()})" }
+            Result.failure(IllegalStateException(msg))
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(e.localizedMessage ?: "Network error"))
+        }
+    }
+
+    private fun parseSupabaseError(raw: String): String {
+        if (raw.isBlank()) return ""
+        return try {
+            val json = JSONObject(raw)
+            json.optString("msg").takeIf { it.isNotBlank() }
+                ?: json.optString("error_description").takeIf { it.isNotBlank() }
+                ?: json.optString("message").takeIf { it.isNotBlank() }
+                ?: json.optString("error").takeIf { it.isNotBlank() }
+                ?: raw
+        } catch (_: Exception) {
+            raw
+        }
+    }
+
+    // --- Authentication ---
+
+    suspend fun signUp(
+        email: String,
+        password: String,
+        fullName: String,
+        username: String,
+        role: String,
+        storeName: String?,
+    ): Result<UserProfile?> = safeCall {
+        val cleanHandle = username.trim().lowercase().replace(Regex("[^a-z0-9_-]"), "")
+        val res = client.authApi.signUp(
+            SignUpRequest(
+                email = email.trim(),
+                password = password,
+                data = mapOf(
+                    "full_name" to fullName.trim(),
+                    "username" to cleanHandle,
+                    "role" to role,
+                ),
+            )
+        )
+        val user = res.user
+        val token = res.accessToken
+        if (user != null && !token.isNullOrBlank()) {
+            sessionStorage.saveSession(
+                accessToken = token,
+                refreshToken = res.refreshToken.orEmpty(),
+                userId = user.id,
+                email = user.email ?: email.trim(),
+            )
+            val created = client.restApi.upsertProfile(
+                ProfileUpsert(
+                    id = user.id,
+                    email = user.email ?: email.trim(),
+                    fullName = fullName.trim(),
+                    username = cleanHandle.ifBlank { "user_${user.id.take(6)}" },
+                    role = role,
+                    storeName = if (role == "creator") storeName?.ifBlank { "$fullName's Store" } else null,
+                    storeDescription = if (role == "creator") "Digital products, guides, and memberships by $fullName." else null,
+                )
+            )
+            created.firstOrNull()
+        } else {
+            null // Email confirmation required before session starts
+        }
+    }
+
+    suspend fun signIn(email: String, password: String): Result<UserProfile> = safeCall {
+        val res = client.authApi.signInWithPassword(
+            SignInPasswordRequest(email = email.trim(), password = password)
+        )
+        val user = res.user ?: throw IllegalStateException("Invalid login response.")
+        val token = res.accessToken ?: throw IllegalStateException("Access token missing.")
+        sessionStorage.saveSession(
+            accessToken = token,
+            refreshToken = res.refreshToken.orEmpty(),
+            userId = user.id,
+            email = user.email ?: email.trim(),
+        )
+        ensureProfile(user.id, user.email ?: email.trim())
+    }
+
+    suspend fun signInWithGoogleIdToken(idToken: String): Result<UserProfile> = withContext(Dispatchers.IO) {
+        try {
+            val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(idToken, null)
+            val authResult = com.google.firebase.auth.FirebaseAuth.getInstance().signInWithCredential(credential).await()
+            val firebaseUser = authResult.user ?: throw IllegalStateException("Firebase Google Sign-In failed.")
+            val token = firebaseUser.getIdToken(true).await().token ?: "firebase_token"
+            sessionStorage.saveSession(
+                accessToken = token,
+                refreshToken = "firebase_refresh",
+                userId = firebaseUser.uid,
+                email = firebaseUser.email.orEmpty(),
+            )
+            val profile = ensureProfile(firebaseUser.uid, firebaseUser.email.orEmpty(), firebaseUser.displayName)
+            Result.success(profile)
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(e.localizedMessage ?: "Google Sign-In failed"))
+        }
+    }
+
+    private suspend fun ensureProfile(userId: String, email: String, displayName: String? = null): UserProfile {
+        val existing = client.restApi.getProfiles(idFilter = "eq.$userId")
+        if (existing.isNotEmpty()) return existing.first()
+        val name = displayName.takeIf { !it.isNullOrBlank() } ?: email.substringBefore("@").replaceFirstChar { it.uppercase() }
+        val baseUsername = email.substringBefore("@").lowercase().replace(Regex("[^a-z0-9]"), "").ifBlank { "creator" }
+        val handle = "${baseUsername}_${userId.take(4)}"
+        return client.restApi.upsertProfile(
+            ProfileUpsert(
+                id = userId,
+                email = email,
+                fullName = name,
+                username = handle,
+                role = "creator",
+                storeName = "$name Studio",
+                storeDescription = "Welcome to my Kora digital storefront.",
+            )
+        ).first()
+    }
+
+    suspend fun recoverPassword(email: String): Result<Unit> = safeCall {
+        val res = client.authApi.recoverPassword(RecoverPasswordRequest(email.trim()))
+        if (!res.isSuccessful) throw IllegalStateException("Unable to send recovery email (${res.code()}).")
+    }
+
+    suspend fun resendVerification(email: String): Result<Unit> = safeCall {
+        val res = client.authApi.resendVerification(ResendVerificationRequest(email = email.trim()))
+        if (!res.isSuccessful) throw IllegalStateException("Unable to resend verification (${res.code()}).")
+    }
+
+    suspend fun refreshSessionIfNeeded(): Result<UserProfile?> = safeCall {
+        val current = sessionStorage.current()
+        if (!current.isLoggedIn) return@safeCall null
+        try {
+            val user = client.authApi.getCurrentUser()
+            client.restApi.getProfiles(idFilter = "eq.${user.id}").firstOrNull()
+        } catch (_: Exception) {
+            val refresh = current.refreshToken
+            if (refresh.isNullOrBlank()) {
+                sessionStorage.clearSession()
+                return@safeCall null
+            }
+            val refreshed = client.authApi.refreshToken(RefreshTokenRequest(refresh))
+            val uid = refreshed.user?.id ?: current.userId.orEmpty()
+            val tok = refreshed.accessToken ?: throw IllegalStateException("Session expired")
+            sessionStorage.saveSession(tok, refreshed.refreshToken ?: refresh, uid, current.email.orEmpty())
+            client.restApi.getProfiles(idFilter = "eq.$uid").firstOrNull()
+        }
+    }
+
+    suspend fun logout(): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            if (AppConfig.isSupabaseConfigured) {
+                client.authApi.logout()
+            }
+        } catch (_: Exception) {
+        }
+        sessionStorage.clearSession()
+        Result.success(Unit)
+    }
+
+    // --- Profiles & Storefronts ---
+
+    suspend fun getMyProfile(userId: String): Result<UserProfile?> = safeCall {
+        client.restApi.getProfiles(idFilter = "eq.$userId").firstOrNull()
+    }
+
+    suspend fun getProfileByUsername(username: String): Result<UserProfile?> = safeCall {
+        client.restApi.getProfiles(usernameFilter = "eq.${username.trim().lowercase()}").firstOrNull()
+    }
+
+    suspend fun getAllCreators(): Result<List<UserProfile>> = safeCall {
+        client.restApi.getProfiles(roleFilter = "eq.creator")
+    }
+
+    suspend fun getAllProfiles(): Result<List<UserProfile>> = safeCall {
+        client.restApi.getProfiles()
+    }
+
+    suspend fun updateProfile(userId: String, update: ProfileUpdate): Result<UserProfile> = safeCall {
+        client.restApi.updateProfile(idFilter = "eq.$userId", update = update).first()
+    }
+
+    // --- Storage Uploads ---
+
+    suspend fun uploadUriToBucket(
+        contentResolver: ContentResolver,
+        uri: Uri,
+        bucket: String,
+        objectPath: String,
+        mimeType: String,
+    ): Result<String> = safeCall {
+        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IllegalStateException("Unable to read selected file.")
+        val body = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
+        client.storageApi.uploadFile(bucket = bucket, path = objectPath, body = body)
+        if (bucket == "digital-assets") {
+            objectPath
+        } else {
+            "${AppConfig.supabaseUrl}/storage/v1/object/public/$bucket/$objectPath"
+        }
+    }
+
+    // --- Products ---
+
+    suspend fun getPublishedProducts(): Result<List<Product>> = safeCall {
+        client.restApi.getProducts(statusFilter = "eq.published")
+    }
+
+    suspend fun getCreatorProducts(creatorId: String): Result<List<Product>> = safeCall {
+        client.restApi.getProducts(creatorFilter = "eq.$creatorId")
+    }
+
+    suspend fun getAllProductsAdmin(): Result<List<Product>> = safeCall {
+        client.restApi.getProducts()
+    }
+
+    suspend fun getProductById(productId: String): Result<Product?> = safeCall {
+        client.restApi.getProducts(idFilter = "eq.$productId").firstOrNull()
+    }
+
+    suspend fun createProduct(payload: ProductDraftPayload): Result<Product> = safeCall {
+        client.restApi.createProduct(payload).first()
+    }
+
+    suspend fun updateProduct(productId: String, fields: Map<String, Any?>): Result<Product> = safeCall {
+        client.restApi.updateProduct(idFilter = "eq.$productId", fields = fields).first()
+    }
+
+    suspend fun deleteProduct(productId: String): Result<Unit> = safeCall {
+        val res = client.restApi.deleteProduct("eq.$productId")
+        if (!res.isSuccessful) throw IllegalStateException("Failed to delete product (${res.code()}).")
+    }
+
+    // --- Courses, Lessons & Learning ---
+
+    suspend fun getCourseModules(productId: String): Result<List<CourseModule>> = safeCall {
+        client.restApi.getCourseModules("eq.$productId")
+    }
+
+    suspend fun createCourseModule(productId: String, title: String, sortOrder: Int): Result<CourseModule> = safeCall {
+        client.restApi.createCourseModule(CourseModuleInsert(productId, title, sortOrder)).first()
+    }
+
+    suspend fun getCourseLessons(moduleId: String): Result<List<CourseLesson>> = safeCall {
+        client.restApi.getCourseLessons("eq.$moduleId")
+    }
+
+    suspend fun createCourseLesson(insert: CourseLessonInsert): Result<CourseLesson> = safeCall {
+        client.restApi.createCourseLesson(insert).first()
+    }
+
+    suspend fun getEnrollments(userId: String): Result<List<Enrollment>> = safeCall {
+        client.restApi.getEnrollments(userIdFilter = "eq.$userId")
+    }
+
+    suspend fun getLessonProgress(userId: String): Result<List<LessonProgress>> = safeCall {
+        client.restApi.getLessonProgress("eq.$userId")
+    }
+
+    suspend fun setLessonCompleted(userId: String, lessonId: String, completed: Boolean): Result<LessonProgress> = safeCall {
+        client.restApi.upsertLessonProgress(LessonProgressUpsert(userId, lessonId, completed)).first()
+    }
+
+    suspend fun issueCourseCertificate(enrollmentId: String): Result<Enrollment> = safeCall {
+        val certCode = "KORA-CERT-${UUID.randomUUID().toString().take(8).uppercase()}"
+        client.restApi.updateEnrollment(
+            idFilter = "eq.$enrollmentId",
+            fields = mapOf(
+                "certificate_code" to certCode,
+                "completed_at" to java.time.Instant.now().toString(),
+            ),
+        ).first()
+    }
+
+    suspend fun getUserSubscriptions(userId: String): Result<List<SubscriptionRecord>> = safeCall {
+        client.restApi.getSubscriptions(userIdFilter = "eq.$userId")
+    }
+
+    suspend fun cancelSubscription(subscriptionId: String): Result<SubscriptionRecord> = safeCall {
+        client.restApi.updateSubscription(
+            idFilter = "eq.$subscriptionId",
+            fields = mapOf("status" to "cancelled"),
+        ).first()
+    }
+
+    // --- Checkout, Payments, Orders & Digital Delivery ---
+
+    suspend fun validateCoupon(creatorId: String, code: String): Result<Coupon?> = safeCall {
+        client.restApi.getCoupons(
+            creatorIdFilter = "eq.$creatorId",
+            codeFilter = "eq.${code.trim().uppercase()}",
+            activeFilter = "eq.true",
+        ).firstOrNull()
+    }
+
+    suspend fun initPayment(request: InitPaymentRequest): Result<InitPaymentResponse> = safeCall {
+        val resp = client.functionsApi.initPayment(request)
+        if (!resp.error.isNullOrBlank()) throw IllegalStateException(resp.error)
+        resp
+    }
+
+    suspend fun verifyPayment(reference: String): Result<VerifyPaymentResponse> = safeCall {
+        val resp = client.functionsApi.verifyPayment(VerifyPaymentRequest(reference))
+        if (!resp.error.isNullOrBlank()) throw IllegalStateException(resp.error)
+        resp
+    }
+
+    suspend fun getSignedDownloadUrl(productId: String): Result<DownloadUrlResponse> = safeCall {
+        val resp = client.functionsApi.getDownloadUrl(DownloadUrlRequest(productId))
+        if (!resp.error.isNullOrBlank()) throw IllegalStateException(resp.error)
+        resp
+    }
+
+    suspend fun logAbandonedCart(
+        creatorId: String,
+        productId: String,
+        buyerEmail: String,
+        amount: Double,
+        currency: String,
+    ): Result<Unit> = safeCall {
+        client.restApi.logAbandonedCart(
+            AbandonedCartInsert(creatorId, productId, buyerEmail, amount, currency)
+        )
+    }
+
+    suspend fun getBuyerOrders(buyerId: String): Result<List<OrderRecord>> = safeCall {
+        client.restApi.getOrders(buyerIdFilter = "eq.$buyerId")
+    }
+
+    suspend fun getCreatorOrders(creatorId: String): Result<List<OrderRecord>> = safeCall {
+        client.restApi.getOrders(creatorIdFilter = "eq.$creatorId")
+    }
+
+    suspend fun getAllOrdersAdmin(): Result<List<OrderRecord>> = safeCall {
+        client.restApi.getOrders()
+    }
+
+    suspend fun getCreatorTransactions(creatorId: String): Result<List<TransactionRecord>> = safeCall {
+        client.restApi.getTransactions(creatorIdFilter = "eq.$creatorId")
+    }
+
+    suspend fun getAllTransactionsAdmin(): Result<List<TransactionRecord>> = safeCall {
+        client.restApi.getTransactions()
+    }
+
+    // --- Reviews ---
+
+    suspend fun getReviews(productId: String): Result<List<ReviewRecord>> = safeCall {
+        client.restApi.getReviews("eq.$productId")
+    }
+
+    suspend fun postReview(review: ReviewInsert): Result<ReviewRecord> = safeCall {
+        client.restApi.createReview(review).first()
+    }
+
+    // --- Affiliates & Payouts ---
+
+    suspend fun getMyAffiliateProfile(userId: String): Result<AffiliateProfile?> = safeCall {
+        client.restApi.getAffiliates(userIdFilter = "eq.$userId").firstOrNull()
+    }
+
+    suspend fun getAllAffiliatesAdmin(): Result<List<AffiliateProfile>> = safeCall {
+        client.restApi.getAffiliates()
+    }
+
+    suspend fun registerAffiliate(
+        userId: String,
+        desiredCode: String,
+        bank: String,
+        account: String,
+    ): Result<AffiliateProfile> = safeCall {
+        val clean = desiredCode.trim().uppercase().replace(Regex("[^A-Z0-9_-]"), "")
+        client.restApi.registerAffiliate(AffiliateInsert(userId, clean, bank.trim(), account.trim())).first()
+    }
+
+    suspend fun recordAffiliateClick(affiliateCode: String, productId: String): Result<Unit> = safeCall {
+        sessionStorage.setPendingReferralCode(affiliateCode)
+        client.restApi.recordAffiliateClick(AffiliateClickInsert(affiliateCode, productId))
+    }
+
+    suspend fun getAffiliateClicks(affiliateCode: String): Result<List<AffiliateClick>> = safeCall {
+        client.restApi.getAffiliateClicks("eq.$affiliateCode")
+    }
+
+    suspend fun getAffiliateCommissions(affiliateId: String): Result<List<CommissionRecord>> = safeCall {
+        client.restApi.getCommissions(affiliateIdFilter = "eq.$affiliateId")
+    }
+
+    suspend fun getAllCommissionsAdmin(): Result<List<CommissionRecord>> = safeCall {
+        client.restApi.getCommissions()
+    }
+
+    suspend fun updateAffiliateStatus(affiliateId: String, status: String): Result<AffiliateProfile> = safeCall {
+        client.restApi.updateAffiliate("eq.$affiliateId", mapOf("status" to status)).first()
+    }
+
+    suspend fun updateCommissionStatus(commissionId: String, status: String): Result<Unit> = safeCall {
+        client.restApi.updateCommission("eq.$commissionId", mapOf("status" to status))
+    }
+
+    suspend fun getMyPayouts(userId: String): Result<List<PayoutRecord>> = safeCall {
+        client.restApi.getPayouts(userIdFilter = "eq.$userId")
+    }
+
+    suspend fun getAllPayoutsAdmin(): Result<List<PayoutRecord>> = safeCall {
+        client.restApi.getPayouts()
+    }
+
+    suspend fun requestPayout(insert: PayoutInsert): Result<PayoutRecord> = safeCall {
+        client.restApi.createPayoutRequest(insert).first()
+    }
+
+    suspend fun updatePayoutStatus(payoutId: String, status: String): Result<Unit> = safeCall {
+        client.restApi.updatePayout("eq.$payoutId", mapOf("status" to status))
+    }
+
+    // --- Marketing Tools & Notifications ---
+
+    suspend fun getCreatorCoupons(creatorId: String): Result<List<Coupon>> = safeCall {
+        client.restApi.getCoupons(creatorIdFilter = "eq.$creatorId")
+    }
+
+    suspend fun createCoupon(insert: CouponInsert): Result<Coupon> = safeCall {
+        client.restApi.createCoupon(insert).first()
+    }
+
+    suspend fun toggleCoupon(couponId: String, isActive: Boolean): Result<Unit> = safeCall {
+        client.restApi.updateCoupon("eq.$couponId", mapOf("is_active" to isActive))
+    }
+
+    suspend fun getAbandonedCarts(creatorId: String): Result<List<AbandonedCart>> = safeCall {
+        client.restApi.getAbandonedCarts("eq.$creatorId")
+    }
+
+    suspend fun sendAbandonedCartReminder(cartId: String): Result<Unit> = safeCall {
+        client.restApi.updateAbandonedCart("eq.$cartId", mapOf("reminder_sent" to true))
+    }
+
+    suspend fun getCampaigns(creatorId: String): Result<List<CampaignRecord>> = safeCall {
+        client.restApi.getCampaigns("eq.$creatorId")
+    }
+
+    suspend fun createCampaign(insert: CampaignInsert): Result<CampaignRecord> = safeCall {
+        client.restApi.createCampaign(insert).first()
+    }
+
+    suspend fun getNotifications(userId: String): Result<List<NotificationRecord>> = safeCall {
+        client.restApi.getNotifications("eq.$userId")
+    }
+
+    suspend fun markNotificationRead(notificationId: String): Result<Unit> = safeCall {
+        client.restApi.markNotificationRead("eq.$notificationId", mapOf("is_read" to true))
+    }
+
+    // --- Refunds & Admin Settings ---
+
+    suspend fun getRefundRequests(requesterId: String? = null): Result<List<RefundRequest>> = safeCall {
+        client.restApi.getRefundRequests(requesterFilter = requesterId?.let { "eq.$it" })
+    }
+
+    suspend fun createRefundRequest(insert: RefundInsert): Result<RefundRequest> = safeCall {
+        client.restApi.createRefundRequest(insert).first()
+    }
+
+    suspend fun updateRefundStatus(refundId: String, status: String): Result<Unit> = safeCall {
+        client.restApi.updateRefundRequest("eq.$refundId", mapOf("status" to status))
+    }
+
+    suspend fun getPlatformSettings(): Result<PlatformSettings> = safeCall {
+        client.restApi.getPlatformSettings().firstOrNull() ?: PlatformSettings()
+    }
+
+    suspend fun updatePlatformSettings(feePct: Double, paystackEnabled: Boolean, defaultCurrency: String): Result<PlatformSettings> = safeCall {
+        client.restApi.updatePlatformSettings(
+            fields = mapOf(
+                "platform_fee_pct" to feePct,
+                "paystack_enabled" to paystackEnabled,
+                "default_currency" to defaultCurrency,
+            )
+        ).first()
+    }
+}
