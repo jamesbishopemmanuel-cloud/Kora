@@ -102,11 +102,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Secrets Gradle Plugin values are inserted as Java literals; quote them.
+          escape_value() {
+            printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+          }
           {
-            printf '%s\n' "SUPABASE_URL=$SUPABASE_URL"
-            printf '%s\n' "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
-            printf '%s\n' "FLUTTERWAVE_PUBLIC_KEY=${FLUTTERWAVE_PUBLIC_KEY:-}"
-            printf '%s\n' "GOOGLE_WEB_CLIENT_ID=${GOOGLE_WEB_CLIENT_ID:-}"
+            printf 'SUPABASE_URL="%s"\n' "$(escape_value "$SUPABASE_URL")"
+            printf 'SUPABASE_ANON_KEY="%s"\n' "$(escape_value "$SUPABASE_ANON_KEY")"
+            printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
+            printf 'GOOGLE_WEB_CLIENT_ID="%s"\n' "$(escape_value "${GOOGLE_WEB_CLIENT_ID:-}")"
           } > .env
           chmod 600 .env
           grep -q '^SUPABASE_URL=https://' .env
