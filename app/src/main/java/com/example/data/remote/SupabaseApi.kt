@@ -339,7 +339,7 @@ class SupabaseClientProvider(private val sessionStorage: SessionStorage) {
         val original = chain.request()
         val session = runBlocking { sessionStorage.current() }
         val builder = original.newBuilder()
-            .header("apikey", AppConfig.supabaseAnonKey)
+            .header("apikey", AppConfig.supabaseClientKey)
 
         val path = original.url.encodedPath
         val isAuthBootstrapRequest =
@@ -349,19 +349,16 @@ class SupabaseClientProvider(private val sessionStorage: SessionStorage) {
             path.contains("/auth/v1/resend")
         val isStorageRequest = path.startsWith("/storage/v1/")
 
-        if (isAuthBootstrapRequest) {
-            // The publishable/legacy anon key identifies the project during sign-in.
-            builder.header("Authorization", "Bearer ${AppConfig.supabaseAnonKey}")
-        } else {
-            val userAccessToken = session.accessToken?.takeIf { it.isNotBlank() }
-            if (isStorageRequest && userAccessToken == null) {
-                throw IOException("Sign in to Kora before uploading files to Supabase Storage.")
-            }
-            // Authenticated REST, Functions and Storage calls use the signed-in user's JWT.
-            builder.header(
-                "Authorization",
-                "Bearer ${userAccessToken ?: AppConfig.supabaseAnonKey}"
-            )
+        val userAccessToken = session.accessToken?.takeIf { it.isNotBlank() }
+        if (isStorageRequest && userAccessToken == null) {
+            throw IOException("Sign in to Kora before uploading files to Supabase Storage.")
+        }
+
+        // Publishable keys belong in the apikey header, not Authorization.
+        // Authorization is reserved for the signed-in user's access JWT.
+        builder.removeHeader("Authorization")
+        if (!isAuthBootstrapRequest && userAccessToken != null) {
+            builder.header("Authorization", "Bearer $userAccessToken")
         }
         chain.proceed(builder.build())
     }
