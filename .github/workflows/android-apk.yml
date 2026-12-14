@@ -113,8 +113,8 @@ jobs:
             printf 'GOOGLE_WEB_CLIENT_ID="%s"\n' "$(escape_value "${GOOGLE_WEB_CLIENT_ID:-}")"
           } > .env
           chmod 600 .env
-          grep -q '^SUPABASE_URL=https://' .env
-          grep -q '^SUPABASE_ANON_KEY=.' .env
+          grep -q '^SUPABASE_URL="https://' .env
+          grep -q '^SUPABASE_ANON_KEY=".' .env
 
       - name: Build APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
