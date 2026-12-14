@@ -67,16 +67,21 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         shell: bash
         run: |
           set -euo pipefail
+          SUPABASE_CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
+          if [[ -z "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]]; then
+            SUPABASE_CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
+          fi
 
           missing=()
           [[ -n "${SUPABASE_URL//[[:space:]]/}" ]] || missing+=("SUPABASE_URL")
-          [[ -n "${SUPABASE_ANON_KEY//[[:space:]]/}" ]] || missing+=("SUPABASE_ANON_KEY")
+          [[ -n "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]] || missing+=("SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEY")
 
           if (( ${#missing[@]} > 0 )); then
-            printf 'ERROR: Missing required GitHub Actions secret(s): %s\n' "${missing[*]}" >&2
+            printf 'ERROR: Missing required GitHub Actions secret(s): %s\\n' "${missing[*]}" >&2
             echo "Add them under Settings > Secrets and variables > Actions, then rerun this workflow." >&2
             exit 1
           fi
@@ -86,29 +91,35 @@ jobs:
             exit 1
           fi
 
-          if [[ "$SUPABASE_URL" == *YOUR_SUPABASE* || "$SUPABASE_ANON_KEY" == YOUR_* ]]; then
+          if [[ "$SUPABASE_URL" == *YOUR_SUPABASE* || "$SUPABASE_CLIENT_KEY" == YOUR_* ]]; then
             echo "ERROR: Supabase secrets contain placeholder values. Replace them with real project credentials." >&2
             exit 1
           fi
 
-          echo "Supabase URL and anon/publishable key are present and passed basic validation."
+          echo "Supabase URL and client key are present and passed basic validation."
 
       - name: Configure app environment
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
-          # Secrets Gradle Plugin values are inserted as Java literals; quote them.
+          SUPABASE_CLIENT_KEY="${SUPABASE_ANON_KEY:-}"
+          if [[ -z "${SUPABASE_CLIENT_KEY//[[:space:]]/}" ]]; then
+            SUPABASE_CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
+          fi
+          test -n "${SUPABASE_CLIENT_KEY//[[:space:]]/}"
+
           escape_value() {
             printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
           }
           {
-            printf 'SUPABASE_URL="%s"\n' "$(escape_value "$SUPABASE_URL")"
-            printf 'SUPABASE_ANON_KEY="%s"\n' "$(escape_value "$SUPABASE_ANON_KEY")"
-            printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
+            printf 'SUPABASE_URL="%s"\\n' "$(escape_value "$SUPABASE_URL")"
+            printf 'SUPABASE_ANON_KEY="%s"\\n' "$(escape_value "$SUPABASE_CLIENT_KEY")"
+            printf 'FLUTTERWAVE_PUBLIC_KEY="%s"\\n' "$(escape_value "${FLUTTERWAVE_PUBLIC_KEY:-}")"
           } > .env
           chmod 600 .env
           grep -q '^SUPABASE_URL="https://' .env
@@ -125,7 +136,7 @@ jobs:
               exit 1
             fi
           done
-          echo "All three .env entries exist. Values are intentionally not printed."
+          echo "All required .env entries exist. Secret values are intentionally not printed."
 
       - name: Build APK (fresh, without stale Gradle task cache)
         run: ./gradlew --no-daemon --stacktrace clean :app:assembleDebug --no-build-cache --rerun-tasks
