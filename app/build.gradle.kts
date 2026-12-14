@@ -1,10 +1,8 @@
-import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
-  alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
 }
 
@@ -20,6 +18,26 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // Read CI-generated .env values and emit valid Java string literals.
+    val appEnv = java.util.Properties().apply {
+      val envFile = rootProject.file(".env")
+      if (envFile.isFile) envFile.inputStream().use { load(it) }
+    }
+    fun envValue(name: String): String =
+      appEnv.getProperty(name, "").trim().removeSurrounding("\"")
+
+    fun javaStringLiteral(value: String): String =
+      "\"" + value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r") + "\""
+
+    buildConfigField("String", "SUPABASE_URL", javaStringLiteral(envValue("SUPABASE_URL")))
+    buildConfigField("String", "SUPABASE_ANON_KEY", javaStringLiteral(envValue("SUPABASE_ANON_KEY")))
+    buildConfigField("String", "FLUTTERWAVE_PUBLIC_KEY", javaStringLiteral(envValue("FLUTTERWAVE_PUBLIC_KEY")))
+    buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", javaStringLiteral(envValue("GOOGLE_WEB_CLIENT_ID")))
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -69,16 +87,6 @@ android {
     includeInBundle = true
   }
 }
-
-// Configure the Secrets Gradle Plugin to use .env and .env.example files
-// to match the convention used in Web projects.
-secrets {
-  propertiesFileName = ".env"
-  defaultPropertiesFileName = ".env.example"
-  ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
-}
-
-googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
