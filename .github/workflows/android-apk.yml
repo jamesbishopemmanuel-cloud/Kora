@@ -222,7 +222,7 @@ jobs:
 
           DEX_TEXT="$(mktemp)"
           trap 'rm -f "$DEX_TEXT"' EXIT
-          unzip -Z1 "$APK" | grep -Eq '^classes([0-9]+)?\\.dex
+          unzip -Z1 "$APK" | grep -Eq '^classes([0-9]+)?\.dex
         with:
           name: Kora-debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
@@ -234,7 +234,7 @@ jobs:
           }
           while IFS= read -r dex; do
             unzip -p "$APK" "$dex" >> "$DEX_TEXT"
-          done < <(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\\.dex
+          done < <(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex
         with:
           name: Kora-debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
