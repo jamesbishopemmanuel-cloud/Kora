@@ -54,6 +54,19 @@ jobs:
           fi
           test -s debug.keystore
 
+      - name: Validate Supabase privileged backend secret
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "${SUPABASE_SERVICE_ROLE_KEY//[[:space:]]/}" ]] || { echo "ERROR: SUPABASE_SERVICE_ROLE_KEY secret is missing. Add it in GitHub repository Actions secrets." >&2; exit 1; }
+          if [[ "$SUPABASE_SERVICE_ROLE_KEY" == YOUR_* ]]; then
+            echo "ERROR: SUPABASE_SERVICE_ROLE_KEY is still a placeholder." >&2
+            exit 1
+          fi
+          echo "Privileged backend secret is present. It will not be passed to the Android build."
+
       - name: Validate Supabase secrets
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -170,6 +183,31 @@ jobs:
           strings "$DEX_TEXT" | grep -Fq -- "${SUPABASE_URL%/}" || { echo "ERROR: Supabase URL is not embedded in the compiled APK." >&2; exit 1; }
           strings "$DEX_TEXT" | grep -Fq -- "$CLIENT_KEY" || { echo "ERROR: Supabase client key is not embedded in the compiled APK." >&2; exit 1; }
           echo "APK verification passed: Supabase URL and public client key are compiled into the app."
+
+      - name: Verify privileged key is not packaged in APK
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          DEX_TEXT="$(mktemp)"
+          trap 'rm -f "$DEX_TEXT"' EXIT
+          DEX_FILES="$(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?[.]dex        uses: actions/upload-artifact@v4
+        with:
+          name: Kora-debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+ || true)"
+          [[ -n "$DEX_FILES" ]] || { echo "ERROR: APK has no DEX bytecode." >&2; exit 1; }
+          while IFS= read -r dex; do unzip -p "$APK" "$dex" >> "$DEX_TEXT"; done <<< "$DEX_FILES"
+          if strings "$DEX_TEXT" | grep -Fq -- "$SUPABASE_SERVICE_ROLE_KEY"; then
+            echo "SECURITY ERROR: privileged Supabase key was found in APK bytecode." >&2
+            exit 1
+          fi
+          echo "Security check passed: privileged key is not packaged in the APK."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
