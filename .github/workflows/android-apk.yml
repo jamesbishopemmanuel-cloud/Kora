@@ -46,19 +46,54 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Validate required Supabase secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          missing=()
+          [[ -n "${SUPABASE_URL//[[:space:]]/}" ]] || missing+=("SUPABASE_URL")
+          [[ -n "${SUPABASE_ANON_KEY//[[:space:]]/}" ]] || missing+=("SUPABASE_ANON_KEY")
+
+          if (( ${#missing[@]} > 0 )); then
+            printf 'ERROR: Missing required GitHub Actions secret(s): %s\n' "${missing[*]}" >&2
+            echo "Add them under Settings > Secrets and variables > Actions, then rerun this workflow." >&2
+            exit 1
+          fi
+
+          if [[ ! "$SUPABASE_URL" =~ ^https://[^/[:space:]]+ ]]; then
+            echo "ERROR: SUPABASE_URL must be a valid HTTPS Supabase project URL." >&2
+            exit 1
+          fi
+
+          if [[ "$SUPABASE_URL" == *YOUR_SUPABASE* || "$SUPABASE_ANON_KEY" == YOUR_* ]]; then
+            echo "ERROR: Supabase secrets contain placeholder values. Replace them with real project credentials." >&2
+            exit 1
+          fi
+
+          echo "Supabase URL and anon/publishable key are present and passed basic validation."
+
       - name: Configure app environment
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+        shell: bash
         run: |
+          set -euo pipefail
           {
-            printf 'SUPABASE_URL=%s\\n' "${SUPABASE_URL:-YOUR_SUPABASE_URL}"
-            printf 'SUPABASE_ANON_KEY=%s\\n' "${SUPABASE_ANON_KEY:-YOUR_SUPABASE_ANON_KEY}"
-            printf 'FLUTTERWAVE_PUBLIC_KEY=%s\\n' "${FLUTTERWAVE_PUBLIC_KEY:-FLWPUBK_TEST-YOUR_KEY}"
-            printf 'GOOGLE_WEB_CLIENT_ID=%s\\n' "${GOOGLE_WEB_CLIENT_ID:-YOUR_GOOGLE_WEB_CLIENT_ID}"
+            printf '%s\n' "SUPABASE_URL=$SUPABASE_URL"
+            printf '%s\n' "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+            printf '%s\n' "FLUTTERWAVE_PUBLIC_KEY=${FLUTTERWAVE_PUBLIC_KEY:-}"
+            printf '%s\n' "GOOGLE_WEB_CLIENT_ID=${GOOGLE_WEB_CLIENT_ID:-}"
           } > .env
+          chmod 600 .env
+          grep -q '^SUPABASE_URL=https://' .env
+          grep -q '^SUPABASE_ANON_KEY=.' .env
 
       - name: Build APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
