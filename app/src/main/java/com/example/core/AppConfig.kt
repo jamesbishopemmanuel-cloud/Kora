@@ -14,9 +14,6 @@ object AppConfig {
     val flutterwavePublicKey: String
         get() = BuildConfig.FLUTTERWAVE_PUBLIC_KEY.trim()
 
-    val googleWebClientId: String
-        get() = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim()
-
     val isSupabaseConfigured: Boolean
         get() = supabaseUrl.startsWith("https://") &&
             !supabaseUrl.contains("YOUR_SUPABASE") &&
@@ -25,9 +22,6 @@ object AppConfig {
 
     val isFlutterwaveConfigured: Boolean
         get() = flutterwavePublicKey.startsWith("FLWPUBK")
-
-    val isGoogleSignInConfigured: Boolean
-        get() = googleWebClientId.isNotBlank() && !googleWebClientId.startsWith("YOUR_")
 
     val supportedCurrencies = listOf("NGN", "USD", "GBP", "GHS", "KES", "EUR")
 
