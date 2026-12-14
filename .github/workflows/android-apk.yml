@@ -116,8 +116,21 @@ jobs:
           grep -q '^SUPABASE_URL="https://' .env
           grep -q '^SUPABASE_ANON_KEY=".' .env
 
-      - name: Build APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+      - name: Verify generated configuration inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s .env
+          for key in SUPABASE_URL SUPABASE_ANON_KEY FLUTTERWAVE_PUBLIC_KEY GOOGLE_WEB_CLIENT_ID; do
+            if ! grep -q "^${key}=" .env; then
+              echo "ERROR: .env is missing ${key}" >&2
+              exit 1
+            fi
+          done
+          echo "All four .env entries exist. Values are intentionally not printed."
+
+      - name: Build APK (fresh, without stale Gradle task cache)
+        run: ./gradlew --no-daemon --stacktrace clean :app:assembleDebug --no-build-cache --rerun-tasks
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
