@@ -29,17 +29,21 @@ android {
       envFile.inputStream().use { stream -> appEnv.load(stream) }
     }
     fun envValue(name: String): String =
-      appEnv.getProperty(name, "").trim().removeSurrounding("\"")
+      appEnv.getProperty(name, "").trim().removeSurrounding("\\\"")
 
     fun javaStringLiteral(value: String): String =
-      "\"" + value
-        .replace("\\", "\\\\")
-        .replace("\"", "\\\"")
-        .replace("\n", "\\n")
-        .replace("\r", "\\r") + "\""
+      "\\\"" + value
+        .replace("\\\\", "\\\\\\\\")
+        .replace("\\\"", "\\\\\\"")
+        .replace("\\n", "\\\\n")
+        .replace("\\r", "\\\\r") + "\\\""
+
+    val supabasePublishableKey = envValue("SUPABASE_PUBLISHABLE_KEY")
+    val supabaseAnonKey = envValue("SUPABASE_ANON_KEY")
+    val supabaseClientKey = supabasePublishableKey.ifBlank { supabaseAnonKey }
 
     buildConfigField("String", "SUPABASE_URL", javaStringLiteral(envValue("SUPABASE_URL")))
-    buildConfigField("String", "SUPABASE_ANON_KEY", javaStringLiteral(envValue("SUPABASE_ANON_KEY")))
+    buildConfigField("String", "SUPABASE_CLIENT_KEY", javaStringLiteral(supabaseClientKey))
     buildConfigField("String", "FLUTTERWAVE_PUBLIC_KEY", javaStringLiteral(envValue("FLUTTERWAVE_PUBLIC_KEY")))
   }
 
@@ -93,17 +97,10 @@ android {
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
-// Some unused dependencies are commented out below instead of being removed.
-// This makes it easy to add them back in the future if needed.
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.firebase.bom))
-  // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
-  // implementation(libs.androidx.camera.camera2)
-  // implementation(libs.androidx.camera.core)
-  // implementation(libs.androidx.camera.lifecycle)
-  // implementation(libs.androidx.camera.view)
   implementation(libs.androidx.compose.material.icons.core)
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
@@ -116,21 +113,15 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation(libs.androidx.navigation.compose)
-  // implementation(libs.androidx.room.ktx)
-  // implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
-  // implementation(libs.firebase.ai)
   implementation(libs.firebase.firestore)
-  // implementation(libs.firebase.appcheck.recaptcha)
-  // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.kotlinx.coroutines.play.services)
   implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
-  // implementation(libs.play.services.location)
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
@@ -145,21 +136,17 @@ dependencies {
   androidTestImplementation(libs.androidx.runner)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
-  // "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }
 
 
 // Keep the supplied Kora logo file untouched in app/src/kora_logo.png.
-// Copy it into generated Android resources so Compose and the launcher use the exact asset.
 val generateKoraLogoRes by tasks.registering(Copy::class) {
   from(layout.projectDirectory.file("src/kora_logo.png"))
   into(layout.buildDirectory.dir("generated/res/koraLogo/drawable-nodpi"))
   rename { "kora_logo.png" }
 }
 
-// Register the generated resource directory as a concrete File. Android's
-// SourceSet API rejects Gradle Provider instances here.
 android.sourceSets.getByName("main").res.srcDir(
   layout.buildDirectory.dir("generated/res/koraLogo").get().asFile
 )
