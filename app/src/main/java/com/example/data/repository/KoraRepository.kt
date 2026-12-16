@@ -255,7 +255,7 @@ class KoraRepository(
             // issues a short-lived download token only after checking a paid order.
             "appwrite://$bucket/$fileId"
         } else {
-            "${AppConfig.appwriteEndpoint}/storage/buckets/$bucket/files/$fileId/view?project=${AppConfig.appwriteProjectId}"
+            "${AppConfig.appwriteEndpoint}/storage/buckets/avatars/files/$fileId/view?project=${AppConfig.appwriteProjectId}"
         }
     }
 
