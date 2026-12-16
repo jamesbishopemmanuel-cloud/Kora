@@ -327,7 +327,7 @@ interface SupabaseFunctionsApi {
     suspend fun verifyPayment(@Body req: VerifyPaymentRequest): VerifyPaymentResponse
 
     @POST("functions/v1/get-download-url")
-    suspend fun getDownloadUrl(@Body req: DownloadUrlRequest): DownloadUrlResponse
+    suspend fun getDownloadUrl(@Header("X-Appwrite-Session") appwriteSession: String, @Body req: DownloadUrlRequest): DownloadUrlResponse
 }
 
 class SupabaseClientProvider(private val sessionStorage: SessionStorage) {
