@@ -7,6 +7,7 @@ import com.example.data.local.SessionStorage
 import com.example.data.local.StoredSession
 import com.example.data.model.*
 import com.example.data.remote.SupabaseClientProvider
+import com.example.data.remote.AppwriteAuthClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -19,6 +20,7 @@ import java.util.UUID
 class KoraRepository(
     private val client: SupabaseClientProvider,
     private val sessionStorage: SessionStorage,
+    private val appwriteAuth: AppwriteAuthClient,
 ) {
     val sessionFlow: Flow<StoredSession> = sessionStorage.sessionFlow
 
@@ -57,157 +59,92 @@ class KoraRepository(
 
     // --- Authentication ---
 
-    suspend fun signUp(
-        email: String,
-        password: String,
-        fullName: String,
-        username: String,
-        role: String,
-        storeName: String?,
-    ): Result<UserProfile?> = safeCall {
-        val normalizedEmail = email.trim().lowercase()
-        val cleanHandle = username.trim().lowercase().replace(Regex("[^a-z0-9_-]"), "")
-        require(cleanHandle.length >= 3) { "Choose a username with at least 3 characters." }
-        require(role == "creator" || role == "customer") { "Choose a valid Kora account type." }
-
-        val response = client.authApi.signUp(
-            SignUpRequest(
-                email = normalizedEmail,
-                password = password,
-                data = mapOf(
-                    "full_name" to fullName.trim(),
-                    "username" to cleanHandle,
-                    "role" to role,
-                    "store_name" to (storeName?.trim().orEmpty()),
-                ),
+    suspend fun signUp(email: String, password: String, fullName: String, username: String, role: String, storeName: String?): Result<UserProfile?> = withContext(Dispatchers.IO) {
+        runCatching {
+            check(AppConfig.isAppwriteConfigured) { "Appwrite is not configured. Check APPWRITE_ENDPOINT and APPWRITE_PROJECT_ID." }
+            val cleanEmail = email.trim().lowercase()
+            val handle = username.trim().lowercase().replace(Regex("[^a-z0-9_-]"), "")
+            require(handle.length >= 3) { "Choose a username with at least 3 characters." }
+            require(role == "creator" || role == "customer") { "Choose a valid Kora account type." }
+            appwriteAuth.createAccount(cleanEmail, password, fullName.trim())
+            val session = appwriteAuth.createSession(cleanEmail, password)
+            sessionStorage.saveSession(session.secret, "", session.userId, cleanEmail, "appwrite")
+            val prefs = JSONObject().put("full_name", fullName.trim()).put("username", handle).put("role", role).put("store_name", storeName?.trim().orEmpty())
+            appwriteAuth.updatePrefs(session.secret, prefs)
+            val profile = UserProfile(
+                id = session.userId, email = cleanEmail, fullName = fullName.trim(), username = handle, role = role,
+                storeName = if (role == "creator") storeName?.trim()?.ifBlank { "${fullName}'s Store" } else null,
+                storeDescription = if (role == "creator") "Digital products, guides, and memberships by ${fullName.trim()}." else null,
             )
-        )
-        val user = response.user
-            ?: throw IllegalStateException(
-                "Supabase returned a successful HTTP response without a user object. " +
-                    "Kora has not marked this signup as successful. Verify the project URL, public key, and Supabase Auth signup settings."
-            )
-
-        // Supabase intentionally returns an obfuscated user with an empty identities
-        // list for some already-registered email addresses. Do not create a profile
-        // or tell the person that a new account was created in that case.
-        if (user.identities?.isEmpty() == true) {
-            throw IllegalStateException(
-                "Supabase did not create a new account for this email. It may already be registered. " +
-                    "Try signing in or use password reset."
-            )
-        }
-
-        val accessToken = response.accessToken
-        if (accessToken.isNullOrBlank()) {
-            // Supabase has accepted the account, but email confirmation is required
-            // before it issues an authenticated session.
-            null
-        } else {
-            sessionStorage.saveSession(
-                accessToken = accessToken,
-                refreshToken = response.refreshToken.orEmpty(),
-                userId = user.id,
-                email = user.email ?: normalizedEmail,
-            )
-            client.restApi.upsertProfile(
-                ProfileUpsert(
-                    id = user.id,
-                    email = user.email ?: normalizedEmail,
-                    fullName = fullName.trim(),
-                    username = cleanHandle,
-                    role = role,
-                    storeName = if (role == "creator") storeName?.trim()?.ifBlank { "$fullName's Store" } else null,
-                    storeDescription = if (role == "creator") "Digital products, guides, and memberships by $fullName." else null,
-                )
-            ).firstOrNull() ?: throw IllegalStateException("Supabase created your account but did not return its Kora profile.")
+            // Supabase remains the marketplace/data backend; its public client key is used separately.
+            runCatching { client.restApi.upsertProfile(ProfileUpsert(profile.id, profile.email, profile.fullName, profile.username, profile.role, profile.storeName, profile.storeDescription)) }
+            profile
         }
     }
 
-    suspend fun signIn(email: String, password: String): Result<UserProfile> = safeCall {
-        val res = client.authApi.signInWithPassword(
-            SignInPasswordRequest(email = email.trim(), password = password)
-        )
-        val user = res.user ?: throw IllegalStateException("Invalid login response.")
-        val token = res.accessToken ?: throw IllegalStateException("Access token missing.")
-        sessionStorage.saveSession(
-            accessToken = token,
-            refreshToken = res.refreshToken.orEmpty(),
-            userId = user.id,
-            email = user.email ?: email.trim(),
-        )
-        ensureProfile(user.id, user.email ?: email.trim(), user.userMetadata)
+    suspend fun signIn(email: String, password: String): Result<UserProfile> = withContext(Dispatchers.IO) {
+        runCatching {
+            check(AppConfig.isAppwriteConfigured) { "Appwrite is not configured. Check APPWRITE_ENDPOINT and APPWRITE_PROJECT_ID." }
+            val cleanEmail = email.trim().lowercase()
+            val session = appwriteAuth.createSession(cleanEmail, password)
+            sessionStorage.saveSession(session.secret, "", session.userId, cleanEmail, "appwrite")
+            val account = appwriteAuth.getAccount(session.secret)
+            val prefs = account.optJSONObject("prefs") ?: JSONObject()
+            val fallback = profileFromAppwrite(account, prefs, session.userId, cleanEmail)
+            runCatching { client.restApi.getProfiles(idFilter = "eq.${session.userId}").firstOrNull() }.getOrNull() ?: fallback
+        }
     }
 
-    private suspend fun ensureProfile(
-        userId: String,
-        email: String,
-        metadata: Map<String, String> = emptyMap(),
-    ): UserProfile {
-        val existing = client.restApi.getProfiles(idFilter = "eq.$userId")
-        if (existing.isNotEmpty()) return existing.first()
-
-        val name = metadata["full_name"]?.trim()?.takeIf { it.isNotBlank() }
-            ?: email.substringBefore("@").replaceFirstChar { it.uppercase() }
-        val requestedHandle = metadata["username"]?.trim()?.lowercase()
-            ?.replace(Regex("[^a-z0-9_-]"), "")
-        val handle = requestedHandle?.takeIf { it.length >= 3 }
-            ?: "${email.substringBefore("@").lowercase().replace(Regex("[^a-z0-9]"), "").ifBlank { "user" }}_${userId.take(6)}"
-        val role = metadata["role"]?.takeIf { it == "creator" || it == "customer" } ?: "customer"
-        val requestedStore = metadata["store_name"]?.trim()?.takeIf { it.isNotBlank() }
-
-        return client.restApi.upsertProfile(
-            ProfileUpsert(
-                id = userId,
-                email = email,
-                fullName = name,
-                username = handle,
-                role = role,
-                storeName = if (role == "creator") requestedStore ?: "$name's Store" else null,
-                storeDescription = if (role == "creator") "Digital products, guides, and memberships by $name." else null,
-            )
-        ).firstOrNull() ?: throw IllegalStateException("Supabase authenticated you, but Kora could not create your profile.")
+    private fun profileFromAppwrite(account: JSONObject, prefs: JSONObject, userId: String, email: String): UserProfile {
+        val name = prefs.optString("full_name").ifBlank { account.optString("name").ifBlank { email.substringBefore("@") } }
+        val username = prefs.optString("username").ifBlank { email.substringBefore("@").lowercase().replace(Regex("[^a-z0-9_-]"), "").take(24).ifBlank { "user" } }
+        val role = prefs.optString("role").takeIf { it == "creator" || it == "customer" } ?: "customer"
+        val store = prefs.optString("store_name").ifBlank { if (role == "creator") "${name}'s Store" else "" }
+        return UserProfile(id = userId, email = email, fullName = name, username = username, role = role, storeName = store.takeIf { it.isNotBlank() }, storeDescription = if (role == "creator") "Digital products, guides, and memberships by $name." else null)
     }
 
-    suspend fun recoverPassword(email: String): Result<Unit> = safeCall {
-        val res = client.authApi.recoverPassword(RecoverPasswordRequest(email.trim()))
-        if (!res.isSuccessful) throw IllegalStateException("Unable to send recovery email (${res.code()}).")
+    suspend fun recoverPassword(email: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            check(AppConfig.appwriteRecoveryUrl.isNotBlank()) { "Add APPWRITE_RECOVERY_URL to GitHub secrets and allow that URL in your Appwrite project's Web platform." }
+            appwriteAuth.recoverPassword(email.trim(), AppConfig.appwriteRecoveryUrl)
+        }
     }
 
-    suspend fun resendVerification(email: String): Result<Unit> = safeCall {
-        val res = client.authApi.resendVerification(ResendVerificationRequest(email = email.trim()))
-        if (!res.isSuccessful) throw IllegalStateException("Unable to resend verification (${res.code()}).")
+    suspend fun resendVerification(email: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val current = sessionStorage.current()
+            check(current.isLoggedIn && current.authProvider == "appwrite") { "Sign in to Kora before requesting email verification." }
+            check(AppConfig.appwriteVerificationUrl.isNotBlank()) { "Add APPWRITE_VERIFICATION_URL to GitHub secrets and allow that URL in your Appwrite project's Web platform." }
+            appwriteAuth.createVerification(current.accessToken.orEmpty(), AppConfig.appwriteVerificationUrl)
+        }
     }
 
-    suspend fun refreshSessionIfNeeded(): Result<UserProfile?> = safeCall {
-        val current = sessionStorage.current()
-        if (!current.isLoggedIn) return@safeCall null
-        try {
-            val user = client.authApi.getCurrentUser()
-            client.restApi.getProfiles(idFilter = "eq.${user.id}").firstOrNull()
-        } catch (_: Exception) {
-            val refresh = current.refreshToken
-            if (refresh.isNullOrBlank()) {
+    suspend fun refreshSessionIfNeeded(): Result<UserProfile?> = withContext(Dispatchers.IO) {
+        runCatching {
+            val current = sessionStorage.current()
+            if (!current.isLoggedIn) return@runCatching null
+            if (current.authProvider != "appwrite") {
                 sessionStorage.clearSession()
-                return@safeCall null
+                return@runCatching null
             }
-            val refreshed = client.authApi.refreshToken(RefreshTokenRequest(refresh))
-            val uid = refreshed.user?.id ?: current.userId.orEmpty()
-            val tok = refreshed.accessToken ?: throw IllegalStateException("Session expired")
-            sessionStorage.saveSession(tok, refreshed.refreshToken ?: refresh, uid, current.email.orEmpty())
-            client.restApi.getProfiles(idFilter = "eq.$uid").firstOrNull()
-        }
+            val account = appwriteAuth.getAccount(current.accessToken.orEmpty())
+            val prefs = account.optJSONObject("prefs") ?: JSONObject()
+            val email = account.optString("email").ifBlank { current.email.orEmpty() }
+            val fallback = profileFromAppwrite(account, prefs, current.userId.orEmpty(), email)
+            runCatching { client.restApi.getProfiles(idFilter = "eq.${current.userId}").firstOrNull() }.getOrNull() ?: fallback
+        }.onFailure { sessionStorage.clearSession() }
     }
 
     suspend fun logout(): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            if (AppConfig.isSupabaseConfigured) {
-                client.authApi.logout()
+        runCatching {
+            val current = sessionStorage.current()
+            if (current.authProvider == "appwrite" && !current.accessToken.isNullOrBlank()) {
+                runCatching { appwriteAuth.deleteCurrentSession(current.accessToken) }
+            } else if (AppConfig.isSupabaseConfigured) {
+                runCatching { client.authApi.logout() }
             }
-        } catch (_: Exception) {
+            sessionStorage.clearSession()
         }
-        sessionStorage.clearSession()
-        Result.success(Unit)
     }
 
     // --- Profiles & Storefronts ---
