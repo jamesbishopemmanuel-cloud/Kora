@@ -105,7 +105,41 @@ class KoraRepository(
         val username = prefs.optString("username").ifBlank { email.substringBefore("@").lowercase().replace(Regex("[^a-z0-9_-]"), "").take(24).ifBlank { "user" } }
         val role = prefs.optString("role").takeIf { it == "creator" || it == "customer" } ?: "customer"
         val store = prefs.optString("store_name").ifBlank { if (role == "creator") "${name}'s Store" else "" }
-        return UserProfile(id = userId, email = email, fullName = name, username = username, role = role, storeName = store.takeIf { it.isNotBlank() }, storeDescription = if (role == "creator") "Digital products, guides, and memberships by $name." else null)
+        val storeDescription = prefs.optString("store_description")
+            .ifBlank { if (role == "creator") "Digital products, guides, and memberships by $name." else "" }
+        return UserProfile(
+            id = userId,
+            email = email,
+            fullName = name,
+            username = username,
+            role = role,
+            storeName = store.takeIf { it.isNotBlank() },
+            storeDescription = storeDescription.takeIf { it.isNotBlank() },
+        )
+    }
+
+    suspend fun updateAppwriteAccountProfile(
+        fullName: String,
+        storeName: String,
+        storeDescription: String,
+    ): Result<UserProfile> = withContext(Dispatchers.IO) {
+        runCatching {
+            val current = sessionStorage.current()
+            check(current.isLoggedIn && current.authProvider == "appwrite") {
+                "Sign in with Appwrite before editing your profile."
+            }
+            val session = current.accessToken.orEmpty()
+            val account = appwriteAuth.getAccount(session)
+            val prefs = account.optJSONObject("prefs") ?: JSONObject()
+            prefs.put("full_name", fullName.trim())
+            prefs.put("store_name", storeName.trim())
+            prefs.put("store_description", storeDescription.trim())
+            appwriteAuth.updatePrefs(session, prefs)
+            val updated = appwriteAuth.getAccount(session)
+            val updatedPrefs = updated.optJSONObject("prefs") ?: prefs
+            val email = updated.optString("email").ifBlank { current.email.orEmpty() }
+            profileFromAppwrite(updated, updatedPrefs, current.userId.orEmpty(), email)
+        }
     }
 
     suspend fun recoverPassword(email: String): Result<Unit> = withContext(Dispatchers.IO) {
