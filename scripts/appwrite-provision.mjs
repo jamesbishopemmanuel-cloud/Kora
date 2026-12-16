@@ -163,9 +163,10 @@ console.log(`Appwrite schema check complete: ${desiredTables.length} tables chec
 // Provision Kora's required Storage buckets as part of the same setup.
 // Bucket IDs must exactly match the IDs used by AppwriteStorageClient.
 const requiredBuckets = [
-  { id: "avatars", name: "Kora Avatars" },
-  { id: "product-covers", name: "Kora Product Covers" },
-  { id: "digital-assets", name: "Kora Digital Assets" },
+  // The current Appwrite plan permits one bucket. Kora stores avatars,
+  // product covers, and private digital assets in this shared bucket;
+  // file-level permissions separate public and private files.
+  { id: "avatars", name: "Kora Files (Avatars, Covers & Digital Assets)" },
 ];
 const existingBuckets = await listAll("/storage/buckets", "buckets");
 const existingBucketIds = new Set(existingBuckets.map(bucket => bucket.$id));
