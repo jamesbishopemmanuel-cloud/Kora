@@ -8,6 +8,7 @@ import com.example.data.local.StoredSession
 import com.example.data.model.*
 import com.example.data.remote.SupabaseClientProvider
 import com.example.data.remote.AppwriteAuthClient
+import com.example.data.remote.AppwriteStorageClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -21,6 +22,7 @@ class KoraRepository(
     private val client: SupabaseClientProvider,
     private val sessionStorage: SessionStorage,
     private val appwriteAuth: AppwriteAuthClient,
+    private val appwriteStorage: AppwriteStorageClient,
 ) {
     val sessionFlow: Flow<StoredSession> = sessionStorage.sessionFlow
 
@@ -172,27 +174,7 @@ class KoraRepository(
         client.restApi.updateProfile(idFilter = "eq.$userId", update = update).first()
     }
 
-    // --- Storage Uploads ---
-
-    /**
-     * Validate/refresh the Supabase Auth session before any private Storage operation.
-     * Supabase Storage receives the user's JWT in Authorization and the public project
-     * key separately in the apikey header (handled by SupabaseClientProvider).
-     */
-    private suspend fun requireActiveSupabaseSession(): StoredSession {
-        val beforeRefresh = sessionStorage.current()
-        if (!beforeRefresh.isLoggedIn) {
-            throw IllegalStateException("Sign in to Kora before uploading files.")
-        }
-
-        refreshSessionIfNeeded().getOrElse { throw it }
-
-        val active = sessionStorage.current()
-        if (!active.isLoggedIn || active.userId.isNullOrBlank()) {
-            throw IllegalStateException("Your Kora session has expired. Sign in again.")
-        }
-        return active
-    }
+    // --- Appwrite Storage Uploads ---
 
     suspend fun uploadUriToBucket(
         contentResolver: ContentResolver,
@@ -201,43 +183,45 @@ class KoraRepository(
         objectPath: String,
         mimeType: String,
     ): Result<String> = safeCall {
-        val activeSession = requireActiveSupabaseSession()
-        val allowedBuckets = setOf("avatars", "product-covers", "digital-assets")
-        if (bucket !in allowedBuckets) {
-            throw IllegalArgumentException("Unsupported Kora storage bucket.")
+        check(AppConfig.isAppwriteConfigured) { "Appwrite Storage is not configured. Check APPWRITE_ENDPOINT and APPWRITE_PROJECT_ID." }
+        val active = sessionStorage.current()
+        if (!active.isLoggedIn || active.authProvider != "appwrite" ||
+            active.userId.isNullOrBlank() || active.accessToken.isNullOrBlank()
+        ) {
+            throw IllegalStateException("Sign in to Kora before uploading files.")
         }
+        val allowedBuckets = setOf("avatars", "product-covers", "digital-assets")
+        if (bucket !in allowedBuckets) throw IllegalArgumentException("Unsupported Kora storage bucket.")
 
         val normalizedPath = objectPath.trim().trimStart('/')
-        val ownerPrefix = "${activeSession.userId}/"
-        if (normalizedPath.isBlank() ||
-            normalizedPath.startsWith("../") ||
-            normalizedPath.contains("/../") ||
-            !normalizedPath.startsWith(ownerPrefix)
+        val ownerPrefix = "${active.userId}/"
+        if (normalizedPath.isBlank() || normalizedPath.startsWith("../") ||
+            normalizedPath.contains("/../") || !normalizedPath.startsWith(ownerPrefix)
         ) {
             throw IllegalArgumentException("Files can only be uploaded inside your own Kora storage folder.")
         }
 
         val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalStateException("Unable to read selected file.")
-        if (bytes.isEmpty()) {
-            throw IllegalStateException("The selected file is empty.")
-        }
+        if (bytes.isEmpty()) throw IllegalStateException("The selected file is empty.")
 
-        val body = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
-        client.storageApi.uploadFile(
-            bucket = bucket,
-            path = normalizedPath,
-            upsert = "true",
-            body = body,
+        val fileName = normalizedPath.substringAfterLast('/').ifBlank { "upload" }
+        val fileId = appwriteStorage.uploadFile(
+            bucketId = bucket,
+            fileName = fileName,
+            bytes = bytes,
+            mimeType = mimeType,
+            session = active.accessToken,
+            ownerId = active.userId,
+            publicRead = bucket == "avatars" || bucket == "product-covers",
         )
 
         if (bucket == "digital-assets") {
-            // Private product files are never exposed through a public URL.
-            normalizedPath
+            // Keep the private Appwrite file ID in the product record; the backend
+            // issues a short-lived download token only after checking a paid order.
+            "appwrite://$bucket/$fileId"
         } else {
-            // Avatars and product covers use public buckets; access is still governed
-            // by the bucket's Supabase Storage configuration.
-            "${AppConfig.supabaseUrl}/storage/v1/object/public/$bucket/$normalizedPath"
+            "${AppConfig.appwriteEndpoint}/storage/buckets/$bucket/files/$fileId/view?project=${AppConfig.appwriteProjectId}"
         }
     }
 
@@ -347,7 +331,9 @@ class KoraRepository(
     }
 
     suspend fun getSignedDownloadUrl(productId: String): Result<DownloadUrlResponse> = safeCall {
-        val resp = client.functionsApi.getDownloadUrl(DownloadUrlRequest(productId))
+        val session = sessionStorage.current()
+        check(session.authProvider == "appwrite" && !session.accessToken.isNullOrBlank()) { "Sign in with your Kora account before downloading." }
+        val resp = client.functionsApi.getDownloadUrl(session.accessToken.orEmpty(), DownloadUrlRequest(productId))
         if (!resp.error.isNullOrBlank()) throw IllegalStateException(resp.error)
         resp
     }
