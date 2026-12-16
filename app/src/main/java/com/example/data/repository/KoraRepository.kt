@@ -96,7 +96,15 @@ class KoraRepository(
             val account = appwriteAuth.getAccount(session.secret)
             val prefs = account.optJSONObject("prefs") ?: JSONObject()
             val fallback = profileFromAppwrite(account, prefs, session.userId, cleanEmail)
-            runCatching { client.restApi.getProfiles(idFilter = "eq.${session.userId}").firstOrNull() }.getOrNull() ?: fallback
+            val storedProfile = runCatching { client.restApi.getProfiles(idFilter = "eq.${session.userId}").firstOrNull() }.getOrNull()
+            if (storedProfile == null) {
+                runCatching {
+                    client.restApi.upsertProfile(
+                        ProfileUpsert(fallback.id, fallback.email, fallback.fullName, fallback.username, fallback.role, fallback.storeName, fallback.storeDescription)
+                    )
+                }
+            }
+            storedProfile ?: fallback
         }
     }
 
@@ -170,7 +178,15 @@ class KoraRepository(
             val prefs = account.optJSONObject("prefs") ?: JSONObject()
             val email = account.optString("email").ifBlank { current.email.orEmpty() }
             val fallback = profileFromAppwrite(account, prefs, current.userId.orEmpty(), email)
-            runCatching { client.restApi.getProfiles(idFilter = "eq.${current.userId}").firstOrNull() }.getOrNull() ?: fallback
+            val storedProfile = runCatching { client.restApi.getProfiles(idFilter = "eq.${current.userId}").firstOrNull() }.getOrNull()
+            if (storedProfile == null) {
+                runCatching {
+                    client.restApi.upsertProfile(
+                        ProfileUpsert(fallback.id, fallback.email, fallback.fullName, fallback.username, fallback.role, fallback.storeName, fallback.storeDescription)
+                    )
+                }
+            }
+            storedProfile ?: fallback
         }.onFailure { sessionStorage.clearSession() }
     }
 
