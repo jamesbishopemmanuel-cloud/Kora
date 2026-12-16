@@ -441,7 +441,7 @@ app.post('/functions/v1/init-payment', optionalAuth, async (req, res) => {
     const net = Number((total - fee).toFixed(2));
     const inserted = await client.query(
       'INSERT INTO public.orders (buyer_id,buyer_email,buyer_name,buyer_phone,creator_id,product_id,upsell_product_id,coupon_code,affiliate_code,subtotal,discount_amount,total_amount,currency,status,reference) ' +
-      'VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,\\'pending\\',$14) RETURNING *',
+      'VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,\'pending\',$14) RETURNING *',
       [
         req.user.id, req.body.buyer_email || req.user.email, req.body.buyer_name || req.user.name || 'Customer',
         req.body.buyer_phone || '', product.creator_id, product.id, req.body.upsell_product_id || null,
@@ -451,7 +451,7 @@ app.post('/functions/v1/init-payment', optionalAuth, async (req, res) => {
     );
     order = inserted.rows[0];
     await client.query(
-      'INSERT INTO public.transactions (order_id,creator_id,reference,gateway,amount,platform_fee,creator_net,currency,status) VALUES ($1,$2,$3,\\'flutterwave\\',$4,$5,$6,$7,\\'pending\\')',
+      'INSERT INTO public.transactions (order_id,creator_id,reference,gateway,amount,platform_fee,creator_net,currency,status) VALUES ($1,$2,$3,\'flutterwave\',$4,$5,$6,$7,\'pending\')',
       [order.id, product.creator_id, reference, total, fee, net, product.currency]
     );
     await client.query('COMMIT');
@@ -518,7 +518,7 @@ app.post('/functions/v1/verify-payment', optionalAuth, async (req, res) => {
       if (order.status !== 'paid') {
         await client.query("UPDATE public.orders SET status = 'paid' WHERE id = $1", [order.id]);
         await client.query(
-          'UPDATE public.transactions SET status = \\'success\\', payment_method = $1, gateway_response = $2, verified_at = NOW() WHERE reference = $3',
+          'UPDATE public.transactions SET status = \'success\', payment_method = $1, gateway_response = $2, verified_at = NOW() WHERE reference = $3',
           [tx.payment_type || 'card', tx.processor_response || 'Approved', reference]
         );
         const productResult = await client.query('SELECT * FROM public.products WHERE id = $1 FOR UPDATE', [order.product_id]);
@@ -576,7 +576,7 @@ app.post('/functions/v1/get-download-url', optionalAuth, async (req, res) => {
   try {
     const result = await pool.query(
       'SELECT p.asset_path, p.asset_file_name FROM public.orders o JOIN public.products p ON p.id = o.product_id ' +
-      'WHERE o.buyer_id = $1 AND o.product_id = $2 AND o.status = \\'paid\\' ORDER BY o.created_at DESC LIMIT 1',
+      'WHERE o.buyer_id = $1 AND o.product_id = $2 AND o.status = \'paid\' ORDER BY o.created_at DESC LIMIT 1',
       [req.user.id, productId]
     );
     if (!result.rowCount) return res.status(403).json({ error: 'A verified purchase is required to download this product.' });
