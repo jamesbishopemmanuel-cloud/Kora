@@ -34,40 +34,50 @@ class AppwriteStorageClient {
         check(AppConfig.isAppwriteConfigured) { "Appwrite Storage is not configured." }
         require(bucketId in setOf("avatars", "product-covers", "digital-assets")) { "Unsupported Kora storage bucket." }
         require(session.isNotBlank() && ownerId.isNotBlank()) { "A valid Appwrite session is required." }
+        require(bytes.isNotEmpty()) { "Cannot upload an empty file." }
 
-        val permissions = if (publicRead) {
-            listOf("read(\"any\")")
-        } else {
-            listOf("read(\"user:$ownerId\")")
-        }
-        val multipart = MultipartBody.Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart("fileId", UUID.randomUUID().toString())
-            .addFormDataPart("permissions[]", permissions.first())
-            .addFormDataPart(
-                "file",
-                fileName,
-                bytes.toRequestBody(mimeType.toMediaTypeOrNull()),
-            )
-            .build()
+        val permissions = if (publicRead) listOf("read(\"any\")") else listOf("read(\"user:$ownerId\")")
+        val fileId = UUID.randomUUID().toString()
+        val chunkSize = 5 * 1024 * 1024
+        var offset = 0
 
-        val request = Request.Builder()
-            .url("${AppConfig.appwriteEndpoint}/storage/buckets/$bucketId/files")
-            .header("X-Appwrite-Project", AppConfig.appwriteProjectId)
-            .header("X-Appwrite-Session", session)
-            .header("Accept", "application/json")
-            .post(multipart)
-            .build()
+        while (offset < bytes.size) {
+            val endExclusive = minOf(offset + chunkSize, bytes.size)
+            val chunk = bytes.copyOfRange(offset, endExclusive)
+            val part = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .apply {
+                    if (offset == 0) {
+                        addFormDataPart("fileId", fileId)
+                        permissions.forEach { addFormDataPart("permissions[]", it) }
+                    }
+                    addFormDataPart(
+                        "file",
+                        fileName,
+                        chunk.toRequestBody(mimeType.toMediaTypeOrNull()),
+                    )
+                }
+                .build()
 
-        http.newCall(request).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val message = runCatching { JSONObject(raw).optString("message") }.getOrNull().orEmpty()
-                throw IOException(message.ifBlank { "Appwrite Storage upload failed (HTTP ${response.code})." })
+            val requestBuilder = Request.Builder()
+                .url("${AppConfig.appwriteEndpoint}/storage/buckets/$bucketId/files")
+                .header("X-Appwrite-Project", AppConfig.appwriteProjectId)
+                .header("X-Appwrite-Session", session)
+                .header("Accept", "application/json")
+                .header("Content-Range", "bytes $offset-${endExclusive - 1}/${bytes.size}")
+                .post(part)
+
+            if (offset > 0) requestBuilder.header("X-Appwrite-ID", fileId)
+
+            http.newCall(requestBuilder.build()).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val message = runCatching { JSONObject(raw).optString("message") }.getOrNull().orEmpty()
+                    throw IOException(message.ifBlank { "Appwrite Storage upload failed (HTTP ${response.code})." })
+                }
             }
-            val json = JSONObject(raw)
-            return json.optString("$"+"id").takeIf { it.isNotBlank() }
-                ?: throw IOException("Appwrite Storage did not return a file ID.")
+            offset = endExclusive
         }
+        return fileId
     }
 }
