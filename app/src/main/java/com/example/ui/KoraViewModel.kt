@@ -68,6 +68,7 @@ data class CheckoutState(
 
 data class KoraUiState(
     val isSupabaseConfigured: Boolean = AppConfig.isSupabaseConfigured,
+    val isAppwriteConfigured: Boolean = AppConfig.isAppwriteConfigured,
     val isFlutterwaveConfigured: Boolean = AppConfig.isFlutterwaveConfigured,
     val session: StoredSession = StoredSession(),
     val currentProfile: UserProfile? = null,
@@ -143,15 +144,13 @@ class KoraViewModel(
     fun bootstrap() {
         viewModelScope.launch {
             _uiState.update { it.copy(isInitialLoading = true, errorBanner = null) }
-            if (AppConfig.isSupabaseConfigured) {
+            if (AppConfig.isAppwriteConfigured) {
                 repository.refreshSessionIfNeeded().onSuccess { profile ->
                     _uiState.update { it.copy(currentProfile = profile) }
-                    if (profile != null) {
-                        loadUserWorkspace(profile)
-                    }
+                    if (profile != null) loadUserWorkspace(profile)
                 }
-                refreshMarketplace()
             }
+            if (AppConfig.isSupabaseConfigured) refreshMarketplace()
             _uiState.update { it.copy(isInitialLoading = false) }
         }
     }
@@ -293,7 +292,7 @@ class KoraViewModel(
                         _uiState.update {
                             it.copy(
                                 isBusy = false,
-                                authNotice = "Supabase accepted your signup. If email confirmation is enabled, check your inbox and spam folder before signing in. If no message arrives, your Supabase Auth email delivery settings need attention.",
+                                authNotice = "Appwrite created your account. Check your email for a verification message if verification is enabled.",
                             )
                         }
                         onSuccess(true)
