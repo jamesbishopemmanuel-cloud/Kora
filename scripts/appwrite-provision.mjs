@@ -54,10 +54,10 @@ async function api(method, path, body) {
 }
 
 async function listAll(path, key) {
-  const url = new URL(`${endpoint}${path}`);
-  url.searchParams.append("queries[]", "limit(100)");
-  const relativePath = url.pathname.startsWith("/v1") ? url.pathname.slice(3) : url.pathname;
-  const page = await api("GET", relativePath + url.search, undefined);
+  // Kora currently has fewer than Appwrite's default page size of 25
+  // tables per database and 25 columns per table. Avoid sending query
+  // strings here because the list endpoints reject unsupported query syntax.
+  const page = await api("GET", path, undefined);
   return page[key] || [];
 }
 
