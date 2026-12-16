@@ -2,9 +2,9 @@
 
 Kora now uses Appwrite Storage for new avatar, product-cover, and digital-asset uploads. Supabase remains the marketplace database and Edge Function host.
 
-## 1. Create three Appwrite Storage buckets
+## 1. Let GitHub Actions create the required Storage buckets
 
-In the Appwrite Console, open **Storage** and create these buckets with these exact IDs:
+The Android build workflow now checks Appwrite Storage and automatically creates any missing buckets with these exact IDs:
 
 | Bucket ID | Purpose |
 | --- | --- |
@@ -12,17 +12,24 @@ In the Appwrite Console, open **Storage** and create these buckets with these ex
 | `product-covers` | Product cover images |
 | `digital-assets` | Private files attached to products |
 
-For each bucket:
-- Enable **File Security**.
-- Under bucket permissions, allow the **Users** role to **Create** files.
-- Do not grant public bucket-level Read access.
-- Set an appropriate maximum file size and allowed file extensions for that bucket.
+The workflow enables File Security, allows signed-in users to create files, keeps bucket-level reads private, and sets a 50 MB maximum file size. If a bucket already exists, the workflow leaves it unchanged.
 
 Kora assigns file-level permissions during upload:
 - Avatar and product-cover files: public Read, so storefront images can display without a login.
 - Digital assets: Read for the uploading creator only. Downloads are issued by the backend after it verifies a paid order.
 
-## 2. Configure the Supabase Edge Function secrets
+## 2. Configure GitHub Actions and Supabase secrets
+
+In GitHub repository **Settings → Secrets and variables → Actions**, ensure these Appwrite secrets are set:
+
+- `APPWRITE_ENDPOINT`
+- `APPWRITE_PROJECT_ID`
+- `APPWRITE_DATABASE_ID`
+- `APPWRITE_API_KEY`
+
+The Appwrite API key needs the TablesDB read/write permissions used by the schema provisioner and Storage read/write permissions to list and create buckets. Keep this key server-side in GitHub Actions; never embed it in the Android APK.
+
+Configure the Supabase Edge Function secrets
 
 The Android APK does not contain an Appwrite API key. The private download function needs a server-side key to create short-lived Appwrite file tokens.
 
@@ -47,6 +54,8 @@ Deploy the repository function at:
 The function validates the signed-in Appwrite session, checks the Supabase order is paid (or the requester is the product creator), and creates a permanent Appwrite file token with no expiry. The returned URL is a bearer link: anyone who receives it can download the file. Keep it private and revoke the token in Appwrite if access must be stopped.
 
 ## 4. Rebuild the Android app
+
+Push the updated code to the `main` branch or run the workflow manually. The setup step runs before the APK build and creates missing Appwrite database tables/columns and the three required Storage buckets.
 
 The GitHub Actions workflow builds the Android app using the Appwrite endpoint and project ID. The Appwrite API key is not passed to Gradle and is not packaged in the APK.
 
