@@ -23,6 +23,19 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Automatically provision missing Appwrite tables and columns
+        if: github.event_name != 'pull_request'
+        env:
+          APPWRITE_ENDPOINT: ${{ secrets.APPWRITE_ENDPOINT }}
+          APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID }}
+          APPWRITE_DATABASE_ID: ${{ secrets.APPWRITE_DATABASE_ID }}
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          node scripts/appwrite-provision.mjs
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
