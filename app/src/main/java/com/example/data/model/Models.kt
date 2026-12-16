@@ -4,64 +4,6 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
 @JsonClass(generateAdapter = true)
-data class AuthUserDto(
-    val id: String,
-    val email: String? = null,
-    @Json(name = "email_confirmed_at") val emailConfirmedAt: String? = null,
-    @Json(name = "user_metadata") val userMetadata: Map<String, String> = emptyMap(),
-    // Supabase may return an obfuscated user with no identities when an email is already registered.
-    val identities: List<AuthIdentityDto>? = null,
-)
-
-@JsonClass(generateAdapter = true)
-data class AuthIdentityDto(
-    @Json(name = "identity_id") val identityId: String? = null,
-)
-
-@JsonClass(generateAdapter = true)
-data class AuthTokenResponse(
-    @Json(name = "access_token") val accessToken: String? = null,
-    @Json(name = "refresh_token") val refreshToken: String? = null,
-    @Json(name = "expires_in") val expiresIn: Long? = null,
-    val user: AuthUserDto? = null,
-)
-
-@JsonClass(generateAdapter = true)
-data class SignUpRequest(
-    val email: String,
-    val password: String,
-    val data: Map<String, String> = emptyMap(),
-)
-
-@JsonClass(generateAdapter = true)
-data class SignInPasswordRequest(
-    val email: String,
-    val password: String,
-)
-
-@JsonClass(generateAdapter = true)
-data class RefreshTokenRequest(
-    @Json(name = "refresh_token") val refreshToken: String,
-)
-
-@JsonClass(generateAdapter = true)
-data class GoogleIdTokenRequest(
-    val provider: String = "google",
-    @Json(name = "id_token") val idToken: String,
-)
-
-@JsonClass(generateAdapter = true)
-data class RecoverPasswordRequest(
-    val email: String,
-)
-
-@JsonClass(generateAdapter = true)
-data class ResendVerificationRequest(
-    val type: String = "signup",
-    val email: String,
-)
-
-@JsonClass(generateAdapter = true)
 data class UserProfile(
     val id: String,
     val email: String = "",
