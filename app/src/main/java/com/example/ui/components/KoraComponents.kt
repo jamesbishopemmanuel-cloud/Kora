@@ -64,7 +64,7 @@ fun KoraBrandLogo(
             )
             if (!compact) {
                 Text(
-                    text = "CREATOR COMMERCE",
+                    text = "SELL YOUR DIGITAL PRODUCTS",
                     style = MaterialTheme.typography.labelSmall,
                     color = KoraPurpleAccent,
                 )
