@@ -83,51 +83,31 @@ jobs:
           [[ "$SUPABASE_URL" != *YOUR_SUPABASE* && "$CLIENT_KEY" != YOUR_* ]] || { echo "ERROR: Replace placeholder Supabase secrets." >&2; exit 1; }
           echo "Supabase secret names and formats validated."
 
-      - name: Verify Supabase Auth project connection
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"
-          if [[ -z "${CLIENT_KEY//[[:space:]]/}" ]]; then CLIENT_KEY="${SUPABASE_ANON_KEY:-}"; fi
-          BODY="$(mktemp)"
-          trap 'rm -f "$BODY"' EXIT
-          CODE="$(curl --silent --show-error --location --max-time 25 --output "$BODY" --write-out '%{http_code}' --header "apikey: $CLIENT_KEY" --header "Accept: application/json" "${SUPABASE_URL%/}/auth/v1/settings")"
-          if [[ "$CODE" != "200" ]]; then
-            echo "ERROR: Supabase rejected the URL/key check (HTTP $CODE). Confirm both secrets belong to the same project." >&2
-            exit 1
-          fi
-          grep -Eq '"(external|mailer|disable_signup|site_url|uri_allow_list)"' "$BODY" || { echo "ERROR: Unexpected Supabase Auth response." >&2; exit 1; }
-          echo "Supabase Auth endpoint responded successfully."
-
-      - name: Verify source code uses Supabase authentication
+      - name: Verify Appwrite authentication integration
         shell: bash
         run: |
           set -euo pipefail
           APP_CONFIG="app/src/main/java/com/example/core/AppConfig.kt"
-          API="app/src/main/java/com/example/data/remote/SupabaseApi.kt"
+          AUTH="app/src/main/java/com/example/data/remote/AppwriteAuthClient.kt"
           REPOSITORY="app/src/main/java/com/example/data/repository/KoraRepository.kt"
-          GRADLE="app/build.gradle.kts"
-          for file in "$APP_CONFIG" "$API" "$REPOSITORY" "$GRADLE"; do
-            test -s "$file" || { echo "ERROR: Missing Supabase integration file: $file" >&2; exit 1; }
-          done
-          grep -Fq 'BuildConfig.SUPABASE_URL' "$APP_CONFIG"
-          grep -Fq 'BuildConfig.SUPABASE_CLIENT_KEY' "$APP_CONFIG"
-          grep -Fq 'SUPABASE_PUBLISHABLE_KEY' "$GRADLE"
-          grep -Fq 'SUPABASE_ANON_KEY' "$GRADLE"
-          grep -Fq '@POST("auth/v1/signup")' "$API"
-          grep -Fq '@POST("auth/v1/token?grant_type=password")' "$API"
-          grep -Fq 'client.authApi.signUp(' "$REPOSITORY"
-          grep -Fq 'client.authApi.signInWithPassword(' "$REPOSITORY"
-          grep -Fq 'identities?.isEmpty()' "$REPOSITORY"
-          grep -Fq 'Supabase did not create a new account' "$REPOSITORY"
-          grep -Fq 'email confirmation is required' "$REPOSITORY"
-          grep -Fq 'AppConfig.supabaseUrl' "$API"
-          grep -Fq 'AppConfig.supabaseClientKey' "$API"
-          echo "Source checks passed: config, Supabase Auth routes, login and signup calls."
+          for file in "$APP_CONFIG" "$AUTH" "$REPOSITORY"; do test -s "$file"; done
+          grep -Fq 'BuildConfig.APPWRITE_ENDPOINT' "$APP_CONFIG"
+          grep -Fq 'BuildConfig.APPWRITE_PROJECT_ID' "$APP_CONFIG"
+          grep -Fq 'appwriteAuth.createSession' "$REPOSITORY"
+          grep -Fq 'appwriteAuth.createAccount' "$REPOSITORY"
+          grep -Fq 'X-Appwrite-Session' "$AUTH"
+          echo "Appwrite email/password authentication checks passed."
+
+      - name: Validate Appwrite authentication configuration
+        env:
+          APPWRITE_ENDPOINT: ${{ secrets.APPWRITE_ENDPOINT }}
+          APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$APPWRITE_ENDPOINT" =~ ^https://[^/[:space:]]+/v1/?$ ]] || { echo "ERROR: APPWRITE_ENDPOINT must be an HTTPS Appwrite endpoint ending in /v1." >&2; exit 1; }
+          [[ -n "${APPWRITE_PROJECT_ID//[[:space:]]/}" ]] || { echo "ERROR: APPWRITE_PROJECT_ID is missing." >&2; exit 1; }
+          echo "Appwrite endpoint and project ID validated. API keys are not packaged in the Android APK."
 
       - name: Configure app environment
         env:
@@ -135,6 +115,10 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
+          APPWRITE_ENDPOINT: ${{ secrets.APPWRITE_ENDPOINT }}
+          APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID }}
+          APPWRITE_RECOVERY_URL: ${{ secrets.APPWRITE_RECOVERY_URL }}
+          APPWRITE_VERIFICATION_URL: ${{ secrets.APPWRITE_VERIFICATION_URL }}
         shell: bash
         run: |
           set -euo pipefail
