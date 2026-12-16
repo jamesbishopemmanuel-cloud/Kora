@@ -1,6 +1,6 @@
 # Kora Appwrite Storage setup
 
-Kora now uses Appwrite Storage for new avatar, product-cover, and digital-asset uploads. Supabase remains the marketplace database and Edge Function host.
+Kora now uses one shared Appwrite Storage bucket for avatar, product-cover, and digital-asset uploads to remain compatible with Appwrite plans that allow only one bucket. Supabase remains the marketplace database and Edge Function host.
 
 ## 1. Let GitHub Actions create the required Storage buckets
 
@@ -12,7 +12,7 @@ The Android build workflow now checks Appwrite Storage and automatically creates
 | `product-covers` | Product cover images |
 | `digital-assets` | Private files attached to products |
 
-The workflow enables File Security, allows signed-in users to create files, keeps bucket-level reads private, and sets a 50 MB maximum file size. If a bucket already exists, the workflow leaves it unchanged.
+The workflow checks only the existing `avatars` bucket and creates it only if missing. It does not attempt to create extra buckets, avoiding the Appwrite plan-limit error. File-level permissions make avatar and cover files publicly readable while keeping digital product files private.
 
 Kora assigns file-level permissions during upload:
 - Avatar and product-cover files: public Read, so storefront images can display without a login.
@@ -55,7 +55,7 @@ The function validates the signed-in Appwrite session, checks the Supabase order
 
 ## 4. Rebuild the Android app
 
-Push the updated code to the `main` branch or run the workflow manually. The setup step runs before the APK build and creates missing Appwrite database tables/columns and the three required Storage buckets.
+Push the updated code to the `main` branch or run the workflow manually. The setup step runs before the APK build and creates missing Appwrite database tables/columns and the shared Storage bucket.
 
 The GitHub Actions workflow builds the Android app using the Appwrite endpoint and project ID. The Appwrite API key is not passed to Gradle and is not packaged in the APK.
 
