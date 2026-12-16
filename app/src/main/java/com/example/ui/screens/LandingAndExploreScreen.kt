@@ -482,7 +482,7 @@ fun LandingAndExploreScreen(
         item {
             val faqs = listOf(
                 "How do Nigerian & international buyers pay?" to "Checkout initializes a real Paystack transaction supporting Nigerian Cards, Bank Transfer, USSD, and international Visa/Mastercard in NGN, USD, GBP, GHS, KES, and EUR.",
-                "How are private digital files protected?" to "Ebooks, audio, and templates live in a private Supabase Storage bucket. Short-lived signed download URLs are generated server-side only after verifying a paid order.",
+                "How are private digital files protected?" to "Ebooks, audio, and templates live in private Appwrite Storage. The Kora backend issues a download token only after verifying a paid order.",
                 "How does the affiliate program work?" to "Creators enable affiliate commissions per product (e.g. 15–30%). Approved affiliates share referral links (?ref=CODE) and earn verified commissions when orders clear.",
                 "Can I run both video courses and memberships?" to "Yes. Create structured modules and lessons with student progress tracking, automatic enrollment upon purchase, recurring memberships, and completion certificates.",
             )
