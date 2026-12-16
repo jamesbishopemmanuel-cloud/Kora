@@ -17,3 +17,7 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+# Kora backend secrets and dependencies
+backend/.env
+backend/node_modules/
