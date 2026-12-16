@@ -44,7 +44,7 @@ Deploy the repository function at:
 
 `supabase/functions/get-download-url/index.ts`
 
-The function validates the signed-in Appwrite session, checks the Supabase order is paid (or the requester is the product creator), and creates a one-hour Appwrite file token.
+The function validates the signed-in Appwrite session, checks the Supabase order is paid (or the requester is the product creator), and creates a permanent Appwrite file token with no expiry. The returned URL is a bearer link: anyone who receives it can download the file. Keep it private and revoke the token in Appwrite if access must be stopped.
 
 ## 4. Rebuild the Android app
 
