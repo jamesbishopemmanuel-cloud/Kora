@@ -204,6 +204,7 @@ fun AccountAndAdminScreen(
     onOpenLibrary: () -> Unit,
     onOpenAffiliates: () -> Unit,
     onOpenStorefront: (String) -> Unit,
+    onSaveAccountProfile: (String, String, String) -> Unit,
     onRecoverPassword: (String) -> Unit,
     onResendVerification: (String) -> Unit,
     onMarkNotificationRead: (String) -> Unit,
@@ -223,6 +224,7 @@ fun AccountAndAdminScreen(
     var adminTab by remember { mutableStateOf(AdminTab.ANALYTICS) }
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showPasswordResetDialog by remember { mutableStateOf(false) }
+    var showEditProfileDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(KoraSurface),
@@ -339,6 +341,14 @@ fun AccountAndAdminScreen(
 
             item {
                 Text("MY KORA", style = MaterialTheme.typography.labelLarge, color = KoraMutedInk)
+            }
+            item {
+                AccountActionRow(
+                    title = "Edit profile",
+                    subtitle = "Update your display name and store information",
+                    icon = Icons.Filled.Edit,
+                    onClick = { showEditProfileDialog = true },
+                )
             }
             item {
                 AccountActionRow(
@@ -603,6 +613,61 @@ fun AccountAndAdminScreen(
             }
         }
     }
+    if (showEditProfileDialog && profile != null) {
+        var fullName by remember(profile.id) { mutableStateOf(profile.fullName) }
+        var storeName by remember(profile.id) { mutableStateOf(profile.storeName.orEmpty()) }
+        var storeDescription by remember(profile.id) { mutableStateOf(profile.storeDescription.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { if (!uiState.isBusy) showEditProfileDialog = false },
+            title = { Text("Edit profile") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = fullName,
+                        onValueChange = { fullName = it },
+                        label = { Text("Full name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = storeName,
+                        onValueChange = { storeName = it },
+                        label = { Text("Store name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = storeDescription,
+                        onValueChange = { storeDescription = it },
+                        label = { Text("Store description") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "Your email and store handle cannot be changed here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = KoraMutedInk,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !uiState.isBusy && fullName.isNotBlank(),
+                    onClick = {
+                        onSaveAccountProfile(fullName, storeName, storeDescription)
+                        showEditProfileDialog = false
+                    },
+                ) { Text(if (uiState.isBusy) "Saving..." else "Save changes") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !uiState.isBusy,
+                    onClick = { showEditProfileDialog = false },
+                ) { Text("Cancel") }
+            },
+        )
+    }
+
     if (showPasswordResetDialog && profile != null) {
         AlertDialog(
             onDismissRequest = { showPasswordResetDialog = false },
