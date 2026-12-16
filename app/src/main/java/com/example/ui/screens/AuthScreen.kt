@@ -240,14 +240,6 @@ fun AuthScreen(
                     )
                 }
 
-                if (mode == AuthMode.LOGIN && validEmail) {
-                    TextButton(
-                        onClick = { onResendVerification(email.trim()) },
-                        enabled = !uiState.isBusy && uiState.isAppwriteConfigured,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    ) { Text("Resend verification email") }
-                }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
