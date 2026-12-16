@@ -16,6 +16,7 @@ data class StoredSession(
     val userId: String? = null,
     val email: String? = null,
     val pendingReferralCode: String? = null,
+    val authProvider: String = "supabase",
 ) {
     val isLoggedIn: Boolean get() = !accessToken.isNullOrBlank() && !userId.isNullOrBlank()
 }
@@ -27,6 +28,7 @@ class SessionStorage(private val context: Context) {
         val USER_ID = stringPreferencesKey("user_id")
         val EMAIL = stringPreferencesKey("email")
         val REFERRAL_CODE = stringPreferencesKey("pending_referral_code")
+        val AUTH_PROVIDER = stringPreferencesKey("auth_provider")
     }
 
     val sessionFlow: Flow<StoredSession> = context.dataStore.data.map { prefs ->
@@ -36,6 +38,7 @@ class SessionStorage(private val context: Context) {
             userId = prefs[Keys.USER_ID],
             email = prefs[Keys.EMAIL],
             pendingReferralCode = prefs[Keys.REFERRAL_CODE],
+            authProvider = prefs[Keys.AUTH_PROVIDER] ?: "supabase",
         )
     }
 
@@ -46,12 +49,14 @@ class SessionStorage(private val context: Context) {
         refreshToken: String,
         userId: String,
         email: String,
+        authProvider: String = "supabase",
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.ACCESS_TOKEN] = accessToken
             prefs[Keys.REFRESH_TOKEN] = refreshToken
             prefs[Keys.USER_ID] = userId
             prefs[Keys.EMAIL] = email
+            prefs[Keys.AUTH_PROVIDER] = authProvider
         }
     }
 
@@ -71,6 +76,7 @@ class SessionStorage(private val context: Context) {
             prefs.remove(Keys.REFRESH_TOKEN)
             prefs.remove(Keys.USER_ID)
             prefs.remove(Keys.EMAIL)
+            prefs.remove(Keys.AUTH_PROVIDER)
         }
     }
 }
