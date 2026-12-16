@@ -54,17 +54,11 @@ async function api(method, path, body) {
 }
 
 async function listAll(path, key) {
-  const all = [];
-  for (let offset = 0; ; offset += 100) {
-    const url = new URL(`${endpoint}${path}`);
-    url.searchParams.append("queries[]", `limit(100)`);
-    url.searchParams.append("queries[]", `offset(${offset})`);
-    const relativePath = url.pathname.startsWith("/v1") ? url.pathname.slice(3) : url.pathname;
-    const page = await api("GET", relativePath + url.search, undefined);
-    const items = page[key] || [];
-    all.push(...items);
-    if (items.length < 100) return all;
-  }
+  const url = new URL(`${endpoint}${path}`);
+  url.searchParams.append("queries[]", "limit(100)");
+  const relativePath = url.pathname.startsWith("/v1") ? url.pathname.slice(3) : url.pathname;
+  const page = await api("GET", relativePath + url.search, undefined);
+  return page[key] || [];
 }
 
 function parseTables(sql) {
