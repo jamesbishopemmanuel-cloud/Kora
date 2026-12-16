@@ -23,7 +23,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Automatically provision missing Appwrite tables and columns
+      - name: Automatically provision missing Appwrite tables, columns, and Storage buckets
         if: github.event_name != 'pull_request'
         env:
           APPWRITE_ENDPOINT: ${{ secrets.APPWRITE_ENDPOINT }}
