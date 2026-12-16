@@ -180,7 +180,7 @@ fun LandingAndExploreScreen(
                             isError = uiState.errorBanner != null,
                             onDismiss = onDismissMessage,
                         )
-                        if (!uiState.isSupabaseConfigured) {
+                        if (!uiState.isBackendConfigured) {
                             ConfigNoticeCard()
                         }
 
@@ -330,8 +330,8 @@ fun LandingAndExploreScreen(
                 } else if (filteredProducts.isEmpty()) {
                     EmptyStateView(
                         title = "Your next favourite download is waiting",
-                        description = if (!uiState.isSupabaseConfigured) {
-                            "Connect your Supabase project in AI Studio Secrets to browse and sell live products."
+                        description = if (!uiState.isBackendConfigured) {
+                            "Set the KORA_API_URL GitHub Actions secret to browse and sell live products."
                         } else {
                             "Explore published digital products or open your Studio to create your first listing."
                         },
