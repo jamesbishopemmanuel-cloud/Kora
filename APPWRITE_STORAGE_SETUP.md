@@ -52,4 +52,4 @@ The app stores private digital product files in Appwrite. When a buyer requests 
 
 ## Migration note
 
-Existing files in Supabase Storage are not copied automatically. Products with old Supabase asset paths must be uploaded again through Kora's Appwrite upload flow and their product records updated to the new `appwrite://digital-assets/{fileId}` format.
+Previously uploaded files are not copied automatically. Re-upload any legacy product assets through Kora's Appwrite upload flow and update their product records to the new `appwrite://digital-assets/{fileId}` format.
