@@ -281,6 +281,17 @@ fun KoraAppRoot(viewModel: KoraViewModel) {
                             AccountAndAdminScreen(
                                 uiState = uiState,
                                 onOpenAuth = { navController.navigate("auth/LOGIN") },
+                                onOpenStudio = { navController.navigate("studio") { launchSingleTop = true } },
+                                onOpenLibrary = { navController.navigate("library") { launchSingleTop = true } },
+                                onOpenAffiliates = { navController.navigate("affiliates") { launchSingleTop = true } },
+                                onOpenStorefront = { username ->
+                                    viewModel.openStorefront(username)
+                                    navController.navigate("store/$username")
+                                },
+                                onRecoverPassword = { viewModel.recoverPassword(it) },
+                                onResendVerification = { viewModel.resendVerification(it) },
+                                onMarkNotificationRead = { viewModel.markNotificationRead(it) },
+                                onRefreshAccount = { viewModel.bootstrap() },
                                 onLogout = { viewModel.logout() },
                                 onRefreshAdmin = { viewModel.loadAdminWorkspace() },
                                 onToggleCreatorVerified = { viewModel.adminToggleCreatorVerified(it) },
