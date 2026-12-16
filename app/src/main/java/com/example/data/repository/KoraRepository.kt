@@ -71,6 +71,9 @@ class KoraRepository(
             sessionStorage.saveSession(session.secret, "", session.userId, cleanEmail, "appwrite")
             val prefs = JSONObject().put("full_name", fullName.trim()).put("username", handle).put("role", role).put("store_name", storeName?.trim().orEmpty())
             appwriteAuth.updatePrefs(session.secret, prefs)
+            if (AppConfig.appwriteVerificationUrl.isNotBlank()) {
+                appwriteAuth.createVerification(session.secret, session.userId, cleanEmail, AppConfig.appwriteVerificationUrl)
+            }
             val profile = UserProfile(
                 id = session.userId, email = cleanEmail, fullName = fullName.trim(), username = handle, role = role,
                 storeName = if (role == "creator") storeName?.trim()?.ifBlank { "${fullName}'s Store" } else null,
@@ -115,7 +118,7 @@ class KoraRepository(
             val current = sessionStorage.current()
             check(current.isLoggedIn && current.authProvider == "appwrite") { "Sign in to Kora before requesting email verification." }
             check(AppConfig.appwriteVerificationUrl.isNotBlank()) { "Add APPWRITE_VERIFICATION_URL to GitHub secrets and allow that URL in your Appwrite project's Web platform." }
-            appwriteAuth.createVerification(current.accessToken.orEmpty(), AppConfig.appwriteVerificationUrl)
+            appwriteAuth.createVerification(current.accessToken.orEmpty(), current.userId.orEmpty(), current.email ?: email.trim(), AppConfig.appwriteVerificationUrl)
         }
     }
 
