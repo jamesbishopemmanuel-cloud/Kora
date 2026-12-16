@@ -26,6 +26,7 @@ import androidx.navigation.navArgument
 import com.example.data.local.SessionStorage
 import com.example.data.remote.SupabaseClientProvider
 import com.example.data.remote.AppwriteAuthClient
+import com.example.data.remote.AppwriteStorageClient
 import com.example.data.repository.KoraRepository
 import com.example.ui.KoraViewModel
 import com.example.ui.screens.*
@@ -57,7 +58,8 @@ class MainActivity : ComponentActivity() {
         val sessionStorage = SessionStorage(applicationContext)
         val clientProvider = SupabaseClientProvider(sessionStorage)
         val appwriteAuth = AppwriteAuthClient()
-        val repository = KoraRepository(clientProvider, sessionStorage, appwriteAuth)
+        val appwriteStorage = AppwriteStorageClient()
+        val repository = KoraRepository(clientProvider, sessionStorage, appwriteAuth, appwriteStorage)
 
         setContent {
             KoraTheme {
