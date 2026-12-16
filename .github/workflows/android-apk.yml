@@ -105,7 +105,8 @@ jobs:
           STORAGE="app/src/main/java/com/example/data/remote/AppwriteStorageClient.kt"
           REPOSITORY="app/src/main/java/com/example/data/repository/KoraRepository.kt"
           DOWNLOAD_FUNCTION="supabase/functions/get-download-url/index.ts"
-          for file in "$APP_CONFIG" "$AUTH" "$STORAGE" "$REPOSITORY" "$DOWNLOAD_FUNCTION"; do test -s "$file"; done
+          PROVISIONER="scripts/appwrite-provision.mjs"
+          for file in "$APP_CONFIG" "$AUTH" "$STORAGE" "$REPOSITORY" "$DOWNLOAD_FUNCTION" "$PROVISIONER"; do test -s "$file"; done
           grep -Fq 'BuildConfig.APPWRITE_ENDPOINT' "$APP_CONFIG"
           grep -Fq 'BuildConfig.APPWRITE_PROJECT_ID' "$APP_CONFIG"
           grep -Fq 'appwriteAuth.createSession' "$REPOSITORY"
@@ -213,6 +214,33 @@ jobs:
             exit 1
           fi
           echo "Security check passed: privileged key is not packaged in the APK."
+
+      - name: Verify Appwrite API key is not packaged in APK
+        if: github.event_name != 'pull_request'
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          [[ -n "${APPWRITE_API_KEY//[[:space:]]/}" ]] || { echo "ERROR: APPWRITE_API_KEY is missing." >&2; exit 1; }
+          DEX_TEXT="$(mktemp)"
+          trap 'rm -f "$DEX_TEXT"' EXIT
+          DEX_FILES="$(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?[.]dex        uses: actions/upload-artifact@v4
+        with:
+          name: Kora-debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+ || true)"
+          [[ -n "$DEX_FILES" ]] || { echo "ERROR: APK has no DEX bytecode." >&2; exit 1; }
+          while IFS= read -r dex; do unzip -p "$APK" "$dex" >> "$DEX_TEXT"; done <<< "$DEX_FILES"
+          if strings "$DEX_TEXT" | grep -Fq -- "$APPWRITE_API_KEY"; then
+            echo "SECURITY ERROR: Appwrite API key was found in APK bytecode." >&2
+            exit 1
+          fi
+          echo "Security check passed: Appwrite API key is not packaged in the APK."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
