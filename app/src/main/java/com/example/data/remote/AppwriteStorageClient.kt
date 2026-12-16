@@ -37,7 +37,9 @@ class AppwriteStorageClient {
         publicRead: Boolean,
     ): String {
         check(AppConfig.isAppwriteConfigured) { "Appwrite Storage is not configured." }
-        require(bucketId in setOf("avatars", "product-covers", "digital-assets")) { "Unsupported Kora storage bucket." }
+        require(bucketId in setOf("avatars", "product-covers", "digital-assets")) { "Unsupported Kora storage category." }
+        // Appwrite plan allows one bucket. Keep logical categories in Kora, but store every file in the existing shared bucket.
+        val physicalBucketId = "avatars"
         require(session.isNotBlank() && ownerId.isNotBlank()) { "A valid Appwrite session is required." }
         require(bytes.isNotEmpty()) { "Cannot upload an empty file." }
 
@@ -65,7 +67,7 @@ class AppwriteStorageClient {
                 .build()
 
             val requestBuilder = Request.Builder()
-                .url("${AppConfig.appwriteEndpoint}/storage/buckets/$bucketId/files")
+                .url("${AppConfig.appwriteEndpoint}/storage/buckets/$physicalBucketId/files")
                 .header("X-Appwrite-Project", AppConfig.appwriteProjectId)
                 .header("Cookie", sessionCookie(session))
                 .header("X-Appwrite-Session", session)
