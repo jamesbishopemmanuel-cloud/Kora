@@ -24,7 +24,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.data.local.SessionStorage
-import com.example.data.remote.SupabaseClientProvider
+import com.example.data.remote.KoraApiClientProvider
 import com.example.data.remote.AppwriteAuthClient
 import com.example.data.remote.AppwriteStorageClient
 import com.example.data.repository.KoraRepository
@@ -56,8 +56,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val sessionStorage = SessionStorage(applicationContext)
-        val clientProvider = SupabaseClientProvider(sessionStorage)
         val appwriteAuth = AppwriteAuthClient()
+        val clientProvider = KoraApiClientProvider(sessionStorage, appwriteAuth)
         val appwriteStorage = AppwriteStorageClient()
         val repository = KoraRepository(clientProvider, sessionStorage, appwriteAuth, appwriteStorage)
 
