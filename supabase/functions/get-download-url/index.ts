@@ -1,6 +1,7 @@
 // Supabase Edge Function: get-download-url
 // Validates the Appwrite user session and a paid marketplace order, then creates
-// a short-lived Appwrite file token. The Appwrite API key exists only as an Edge
+// a permanent Appwrite file token (no expiry). The token URL is a bearer link:
+// anyone who receives it can download the file. The Appwrite API key exists only as an Edge
 // Function secret and is never shipped in the Android APK.
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
@@ -73,8 +74,6 @@ serve(async (req) => {
     if (!match) return json({ error: "This product file has not been migrated to Appwrite Storage." }, 409);
     const fileId = match[1];
     const bucketId = "digital-assets";
-    const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-
     const tokenRes = await fetch(`${endpoint}/storage/buckets/${bucketId}/files/${fileId}/tokens`, {
       method: "POST",
       headers: {
@@ -82,7 +81,8 @@ serve(async (req) => {
         "X-Appwrite-Key": apiKey,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ expire: expiry }),
+      // Omitting "expire" creates a token that does not expire.
+      body: JSON.stringify({}),
     });
     const tokenBody = await tokenRes.json().catch(() => ({}));
     if (!tokenRes.ok || !tokenBody.secret) {
@@ -90,7 +90,7 @@ serve(async (req) => {
     }
 
     const downloadUrl = `${endpoint}/storage/buckets/${bucketId}/files/${fileId}/download?project=${encodeURIComponent(projectId)}&token=${encodeURIComponent(tokenBody.secret)}`;
-    return json({ download_url: downloadUrl, file_name: product.asset_file_name ?? null });
+    return json({ download_url: downloadUrl, file_name: product.asset_file_name ?? null, access: "permanent" });
   } catch (err) {
     return json({ error: String(err) }, 500);
   }
