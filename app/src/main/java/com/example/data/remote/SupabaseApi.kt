@@ -349,8 +349,8 @@ class SupabaseClientProvider(private val sessionStorage: SessionStorage) {
             path.contains("/auth/v1/resend")
         val isStorageRequest = path.startsWith("/storage/v1/")
 
-        val userAccessToken = session.accessToken?.takeIf { it.isNotBlank() }
-        if (isStorageRequest && userAccessToken == null) {
+        val userAccessToken = session.accessToken?.takeIf { it.isNotBlank() && session.authProvider == "supabase" }
+        if (isStorageRequest && userAccessToken == null && session.authProvider == "supabase") {
             throw IOException("Sign in to Kora before uploading files to Supabase Storage.")
         }
 
