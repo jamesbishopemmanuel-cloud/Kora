@@ -97,7 +97,7 @@ jobs:
           grep -Fq 'BuildConfig.APPWRITE_PROJECT_ID' "$APP_CONFIG"
           grep -Fq 'appwriteAuth.createSession' "$REPOSITORY"
           grep -Fq 'appwriteAuth.createAccount' "$REPOSITORY"
-          grep -Fq 'X-Appwrite-Session' "$AUTH"
+          grep -Fq 'Cookie' "$AUTH"
           grep -Fq 'appwriteStorage.uploadFile' "$REPOSITORY"
           grep -Fq 'X-Appwrite-Session' "$STORAGE"
           grep -Fq 'tokens' "$DOWNLOAD_FUNCTION"
