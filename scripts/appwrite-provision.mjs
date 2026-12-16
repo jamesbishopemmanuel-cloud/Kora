@@ -59,7 +59,8 @@ async function listAll(path, key) {
     const url = new URL(`${endpoint}${path}`);
     url.searchParams.append("queries[]", `limit(100)`);
     url.searchParams.append("queries[]", `offset(${offset})`);
-    const page = await api("GET", url.pathname + url.search, undefined);
+    const relativePath = url.pathname.replace(/^\\/v1/, "");
+    const page = await api("GET", relativePath + url.search, undefined);
     const items = page[key] || [];
     all.push(...items);
     if (items.length < 100) return all;
@@ -87,7 +88,7 @@ function parseTables(sql) {
       else if (typeName === "bigint") type = "integer";
       else if (["numeric", "decimal"].some(t => typeName.startsWith(t))) type = "float";
       else if (typeName.startsWith("timestamp") || typeName === "timestamptz" || typeName === "date") type = "datetime";
-      else if (typeName === "text" || typeName === "json" || typeName === "jsonb") type = "string";
+      else if (typeName === "text" || typeName === "json" || typeName === "jsonb") { type = "string"; size = 16383; }
       else if (typeName.startsWith("varchar") || typeName.startsWith("character varying")) {
         const length = typeName.match(/\((\d+)\)/);
         size = Math.min(16383, Math.max(1, Number(length?.[1] || 255)));
