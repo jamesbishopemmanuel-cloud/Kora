@@ -243,6 +243,7 @@ app.all('/rest/v1/:table', optionalAuth, async (req, res) => {
         switch (table) {
           case 'profiles':
             data.id = req.user.id;
+            data.email = req.user.email;
             if (!['customer','creator'].includes(data.role)) data.role = 'customer';
             break;
           case 'products':
@@ -364,7 +365,7 @@ app.all('/rest/v1/:table', optionalAuth, async (req, res) => {
       }
       const forbidden = new Set(['id','created_at']);
       if (!isAdmin(req)) {
-        if (table === 'profiles') ['role','is_verified','is_suspended'].forEach((key) => forbidden.add(key));
+        if (table === 'profiles') ['email','role','is_verified','is_suspended'].forEach((key) => forbidden.add(key));
         if (table === 'products') ['creator_id','sales_count','rating_avg'].forEach((key) => forbidden.add(key));
         if (table === 'coupons') forbidden.add('creator_id');
       }
