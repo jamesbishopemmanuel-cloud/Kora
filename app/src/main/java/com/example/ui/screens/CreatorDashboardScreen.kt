@@ -103,7 +103,7 @@ fun CreatorDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("Creator Studio", style = MaterialTheme.typography.headlineLarge, color = KoraInk)
+                    Text("Your digital store", style = MaterialTheme.typography.headlineLarge, color = KoraInk)
                     Text(
                         text = "kora.app/store/${profile.username}",
                         style = MaterialTheme.typography.labelSmall,
@@ -212,7 +212,7 @@ fun CreatorDashboardScreen(
                 }
 
                 item {
-                    SectionHeader(title = "Recent Transactions", subtitle = "Verified payment ledger from Supabase")
+                    SectionHeader(title = "Recent Transactions", subtitle = "Your confirmed customer payments")
                 }
 
                 if (uiState.creatorTransactions.isEmpty()) {
@@ -279,7 +279,7 @@ fun CreatorDashboardScreen(
                 if (uiState.creatorProducts.isEmpty()) {
                     item {
                         EmptyStateView(
-                            title = "Create your first digital product",
+                            title = "Start selling your first digital product",
                             description = "Sell ebooks (PDF/EPUB), templates, audio packs, online courses, memberships, or event tickets.",
                             actionLabel = "Create Product",
                             onAction = onCreateProduct,
