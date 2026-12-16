@@ -288,6 +288,9 @@ fun KoraAppRoot(viewModel: KoraViewModel) {
                                     viewModel.openStorefront(username)
                                     navController.navigate("store/$username")
                                 },
+                                onSaveAccountProfile = { name, store, description ->
+                                    viewModel.updateAccountProfile(name, store, description)
+                                },
                                 onRecoverPassword = { viewModel.recoverPassword(it) },
                                 onResendVerification = { viewModel.resendVerification(it) },
                                 onMarkNotificationRead = { viewModel.markNotificationRead(it) },
