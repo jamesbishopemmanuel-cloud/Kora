@@ -22,6 +22,11 @@ class AppwriteStorageClient {
         .writeTimeout(90, TimeUnit.SECONDS)
         .build()
 
+    private fun sessionCookie(session: String): String {
+        val projectId = AppConfig.appwriteProjectId
+        return "a_session_${projectId}_legacy=$session; a_session_${projectId}=$session"
+    }
+
     fun uploadFile(
         bucketId: String,
         fileName: String,
@@ -62,6 +67,7 @@ class AppwriteStorageClient {
             val requestBuilder = Request.Builder()
                 .url("${AppConfig.appwriteEndpoint}/storage/buckets/$bucketId/files")
                 .header("X-Appwrite-Project", AppConfig.appwriteProjectId)
+                .header("Cookie", sessionCookie(session))
                 .header("X-Appwrite-Session", session)
                 .header("Accept", "application/json")
                 .header("Content-Range", "bytes $offset-${endExclusive - 1}/${bytes.size}")
