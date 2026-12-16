@@ -66,9 +66,9 @@ fun CreatorDashboardScreen(
     if (profile.role == "customer") {
         Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             EmptyStateView(
-                title = "Unlock Creator Studio",
-                description = "Upgrade your customer account to a Creator account for free to launch your storefront and sell digital products.",
-                actionLabel = "Become a Creator Free",
+                title = "Creator Studio is Free",
+                description = "Activate your free Creator account to launch your storefront and sell digital products. No payment, subscription, or bank card is required.",
+                actionLabel = "Activate Creator Account — Free",
                 onAction = onSwitchToCreator,
             )
         }
