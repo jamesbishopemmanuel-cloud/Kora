@@ -197,12 +197,12 @@ fun LandingAndExploreScreen(
                         }
 
                         Text(
-                            text = "The complete commerce engine for digital creators.",
+                            text = "Your ideas deserve a storefront.",
                             style = MaterialTheme.typography.displayLarge,
                             color = KoraInk,
                         )
                         Text(
-                            text = "Launch your customizable storefront in minutes. Sell ebooks, video courses, templates, audio packs, event tickets, and recurring memberships with Paystack-verified NGN & global payouts.",
+                            text = "Create your digital store, publish products, and reach customers in one place. Sell ebooks, courses, templates, audio, and memberships with a simple storefront built for your business.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = KoraMutedInk,
                         )
@@ -267,8 +267,8 @@ fun LandingAndExploreScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 SectionHeader(
-                    title = "Explore Marketplace",
-                    subtitle = "Live digital products, courses, and tickets published by creators",
+                    title = "Discover digital products",
+                    subtitle = "Explore ebooks, courses, templates, and downloads from independent creators",
                     actionLabel = "Refresh",
                     onAction = onRefreshMarketplace,
                 )
@@ -276,7 +276,7 @@ fun LandingAndExploreScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search ebooks, courses, templates, events...") },
+                    placeholder = { Text("Search ebooks, courses, templates, and more...") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotBlank()) {
@@ -329,11 +329,11 @@ fun LandingAndExploreScreen(
                     }
                 } else if (filteredProducts.isEmpty()) {
                     EmptyStateView(
-                        title = "No published products found",
+                        title = "Your next favourite download is waiting",
                         description = if (!uiState.isSupabaseConfigured) {
                             "Connect your Supabase project in AI Studio Secrets to browse and sell live products."
                         } else {
-                            "Be the first creator to publish a digital product, course, or membership in Studio."
+                            "Explore published digital products or open your Studio to create your first listing."
                         },
                         actionLabel = if (uiState.currentProfile != null) "Create Product" else "Get Started Free",
                         onAction = {
