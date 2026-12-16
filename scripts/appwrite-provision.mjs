@@ -59,7 +59,7 @@ async function listAll(path, key) {
     const url = new URL(`${endpoint}${path}`);
     url.searchParams.append("queries[]", `limit(100)`);
     url.searchParams.append("queries[]", `offset(${offset})`);
-    const relativePath = url.pathname.replace(/^\\/v1/, "");
+    const relativePath = url.pathname.startsWith("/v1") ? url.pathname.slice(3) : url.pathname;
     const page = await api("GET", relativePath + url.search, undefined);
     const items = page[key] || [];
     all.push(...items);
