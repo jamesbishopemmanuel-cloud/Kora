@@ -87,14 +87,16 @@ data class ProfileUpsert(
     val username: String,
     val role: String,
     @Json(name = "store_name") val storeName: String? = null,
-    @Json(name = "store_description") val storeDescription: String? = null,
+    // The deployed profiles table may not contain this legacy column.
+    @Json(ignore = true) val storeDescription: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
 data class ProfileUpdate(
     @Json(name = "full_name") val fullName: String? = null,
     @Json(name = "store_name") val storeName: String? = null,
-    @Json(name = "store_description") val storeDescription: String? = null,
+    // Store descriptions are kept in Appwrite account preferences, not this legacy table.
+    @Json(ignore = true) val storeDescription: String? = null,
     @Json(name = "avatar_url") val avatarUrl: String? = null,
     @Json(name = "bank_name") val bankName: String? = null,
     @Json(name = "account_number") val accountNumber: String? = null,
