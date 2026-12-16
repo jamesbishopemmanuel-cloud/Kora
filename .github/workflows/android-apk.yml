@@ -154,6 +154,7 @@ jobs:
             printf 'FLUTTERWAVE_PUBLIC_KEY=%s\n' "${FLUTTERWAVE_PUBLIC_KEY:-}"
             printf 'APPWRITE_ENDPOINT=%s\n' "${APPWRITE_ENDPOINT:-}"
             printf 'APPWRITE_PROJECT_ID=%s\n' "${APPWRITE_PROJECT_ID:-}"
+            printf 'APPWRITE_DATABASE_ID=%s\n' "${APPWRITE_DATABASE_ID:-}"
             printf 'APPWRITE_RECOVERY_URL=%s\n' "${APPWRITE_RECOVERY_URL:-}"
             printf 'APPWRITE_VERIFICATION_URL=%s\n' "${APPWRITE_VERIFICATION_URL:-}"
           } > .env
