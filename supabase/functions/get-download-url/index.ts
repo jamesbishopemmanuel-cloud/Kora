@@ -73,7 +73,7 @@ serve(async (req) => {
     const match = String(product.asset_path).match(/^appwrite:\/\/digital-assets\/([A-Za-z0-9._-]+)$/);
     if (!match) return json({ error: "This product file has not been migrated to Appwrite Storage." }, 409);
     const fileId = match[1];
-    const bucketId = "digital-assets";
+    // All Kora file categories share the existing Appwrite bucket to fit the current plan.\n    const bucketId = "avatars";
     const tokenRes = await fetch(`${endpoint}/storage/buckets/${bucketId}/files/${fileId}/tokens`, {
       method: "POST",
       headers: {
