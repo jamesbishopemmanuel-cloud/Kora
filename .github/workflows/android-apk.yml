@@ -89,14 +89,19 @@ jobs:
           set -euo pipefail
           APP_CONFIG="app/src/main/java/com/example/core/AppConfig.kt"
           AUTH="app/src/main/java/com/example/data/remote/AppwriteAuthClient.kt"
+          STORAGE="app/src/main/java/com/example/data/remote/AppwriteStorageClient.kt"
           REPOSITORY="app/src/main/java/com/example/data/repository/KoraRepository.kt"
-          for file in "$APP_CONFIG" "$AUTH" "$REPOSITORY"; do test -s "$file"; done
+          DOWNLOAD_FUNCTION="supabase/functions/get-download-url/index.ts"
+          for file in "$APP_CONFIG" "$AUTH" "$STORAGE" "$REPOSITORY" "$DOWNLOAD_FUNCTION"; do test -s "$file"; done
           grep -Fq 'BuildConfig.APPWRITE_ENDPOINT' "$APP_CONFIG"
           grep -Fq 'BuildConfig.APPWRITE_PROJECT_ID' "$APP_CONFIG"
           grep -Fq 'appwriteAuth.createSession' "$REPOSITORY"
           grep -Fq 'appwriteAuth.createAccount' "$REPOSITORY"
           grep -Fq 'X-Appwrite-Session' "$AUTH"
-          echo "Appwrite email/password authentication checks passed."
+          grep -Fq 'appwriteStorage.uploadFile' "$REPOSITORY"
+          grep -Fq 'X-Appwrite-Session' "$STORAGE"
+          grep -Fq 'tokens' "$DOWNLOAD_FUNCTION"
+          echo "Appwrite authentication and Storage integration checks passed."
 
       - name: Validate Appwrite authentication configuration
         env:
