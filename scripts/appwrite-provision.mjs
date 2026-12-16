@@ -68,42 +68,42 @@ async function listAll(path, key) {
 
 function parseTables(sql) {
   const tables = [];
-  const tablePattern = /create\\s+table\\s+if\\s+not\\s+exists\\s+public\\.([a-z_][a-z0-9_]*)\\s*\\(([\\s\\S]*?)\\n\\);/gi;
+  const tablePattern = /create\s+table\s+if\s+not\s+exists\s+public\.([a-z_][a-z0-9_]*)\s*\(([\s\S]*?)\n\);/gi;
   for (const match of sql.matchAll(tablePattern)) {
     const [, name, body] = match;
     const columns = [];
     for (const line of body.split("\n")) {
-      const m = line.match(/^\\s{2}([a-z_][a-z0-9_]*)\\s+(uuid|text|varchar(?:\\s*\\([^)]*\\))?|character varying(?:\\s*\\([^)]*\\))?|numeric(?:\\s*\\([^)]*\\))?|decimal(?:\\s*\\([^)]*\\))?|integer|bigint|smallint|boolean|timestamptz|timestamp(?:\\s+with\\s+time\\s+zone)?|date|jsonb|json)\\b(.*)$/i);
+      const m = line.match(/^\s{2}([a-z_][a-z0-9_]*)\s+(uuid|text|varchar(?:\s*\([^)]*\))?|character varying(?:\s*\([^)]*\))?|numeric(?:\s*\([^)]*\))?|decimal(?:\s*\([^)]*\))?|integer|bigint|smallint|boolean|timestamptz|timestamp(?:\s+with\s+time\s+zone)?|date|jsonb|json)\b(.*)$/i);
       if (!m) continue;
       const [, key, rawType, tail] = m;
-      const typeName = rawType.toLowerCase().replace(/\\s+/g, " ");
-      const hasDefault = /\\bdefault\\b/i.test(tail);
-      const primaryKey = /\\bprimary\\s+key\\b/i.test(tail);
-      const notNull = /\\bnot\\s+null\\b/i.test(tail);
-      let type = "varchar";
+      const typeName = rawType.toLowerCase().replace(/\s+/g, " ");
+      const hasDefault = /\bdefault\b/i.test(tail);
+      const primaryKey = /\bprimary\s+key\b/i.test(tail);
+      const notNull = /\bnot\s+null\b/i.test(tail);
+      let type = "string";
       let size = 255;
       if (typeName === "boolean") type = "boolean";
-      else if (["integer", "smallint"].includes(typeName)) type = "integer";
-      else if (typeName === "bigint") type = "bigint";
+      else if (["integer", "smallint", "bigint"].includes(typeName)) type = "integer";
+      else if (typeName === "bigint") type = "integer";
       else if (["numeric", "decimal"].some(t => typeName.startsWith(t))) type = "float";
       else if (typeName.startsWith("timestamp") || typeName === "timestamptz" || typeName === "date") type = "datetime";
-      else if (typeName === "text" || typeName === "json" || typeName === "jsonb") type = ["description", "body", "content_text", "gateway_response"].includes(key) ? "longtext" : "text";
+      else if (typeName === "text" || typeName === "json" || typeName === "jsonb") type = "string";
       else if (typeName.startsWith("varchar") || typeName.startsWith("character varying")) {
-        const length = typeName.match(/\\((\\d+)\\)/);
+        const length = typeName.match(/\((\d+)\)/);
         size = Math.min(16383, Math.max(1, Number(length?.[1] || 255)));
       } else if (typeName === "uuid") {
-        type = "varchar";
+        type = "string";
         size = 36;
       }
       columns.push({
         key,
         type,
-        ...(type === "varchar" ? { size } : {}),
+        ...(type === "string" ? { size: Math.min(16383, size) } : {}),
         required: notNull && !hasDefault && !primaryKey,
       });
     }
     if (!columns.length) throw new Error(`No columns could be read for schema table ${name}.`);
-    tables.push({ id: name, name: name.replaceAll("_", " ").replace(/\\b\\w/g, c => c.toUpperCase()), columns });
+    tables.push({ id: name, name: name.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()), columns });
   }
   if (!tables.length) throw new Error("No CREATE TABLE statements were found in the Kora schema.");
   return tables;
