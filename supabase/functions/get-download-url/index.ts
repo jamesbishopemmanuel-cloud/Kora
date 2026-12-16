@@ -1,84 +1,97 @@
 // Supabase Edge Function: get-download-url
-// Issues a short-lived signed URL ONLY if the authenticated user has a verified 'paid' order for the product.
+// Validates the Appwrite user session and a paid marketplace order, then creates
+// a short-lived Appwrite file token. The Appwrite API key exists only as an Edge
+// Function secret and is never shipped in the Android APK.
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-appwrite-session",
 };
 
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
 serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    const authHeader = req.headers.get("Authorization") ?? "";
+    const endpoint = (Deno.env.get("APPWRITE_ENDPOINT") ?? "").replace(/\/$/, "");
+    const projectId = Deno.env.get("APPWRITE_PROJECT_ID") ?? "";
+    const apiKey = Deno.env.get("APPWRITE_API_KEY") ?? "";
+    const session = req.headers.get("X-Appwrite-Session") ?? "";
+
+    if (!endpoint || !projectId || !apiKey || !session) {
+      return json({ error: "Appwrite download service is not configured or the session is missing." }, 500);
+    }
+
+    const accountRes = await fetch(`${endpoint}/account`, {
+      headers: { "X-Appwrite-Project": projectId, "X-Appwrite-Session": session },
+    });
+    if (!accountRes.ok) return json({ error: "Your Appwrite session is invalid. Sign in again." }, 401);
+    const account = await accountRes.json();
+    const userId = String(account.$id ?? "");
+    if (!userId) return json({ error: "Unable to identify the signed-in account." }, 401);
+
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
 
-    const token = authHeader.replace("Bearer ", "");
-    const { data: userData, error: userErr } = await supabase.auth.getUser(token);
-    if (userErr || !userData?.user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const { product_id } = await req.json();
+    if (!product_id) return json({ error: "Missing product ID." }, 400);
+
+    const { data: product, error: productError } = await supabase
+      .from("products")
+      .select("id,creator_id,asset_path,asset_file_name")
+      .eq("id", product_id)
+      .single();
+
+    if (productError || !product?.asset_path) {
+      return json({ error: "No digital file is attached to this product." }, 404);
     }
 
-    const { product_id } = await req.json();
     const { data: order } = await supabase
       .from("orders")
       .select("id")
-      .eq("buyer_id", userData.user.id)
+      .eq("buyer_id", userId)
       .eq("product_id", product_id)
       .eq("status", "paid")
       .limit(1)
       .maybeSingle();
 
-    const { data: product } = await supabase
-      .from("products")
-      .select("creator_id,asset_path,asset_file_name")
-      .eq("id", product_id)
-      .single();
-
-    if (!product?.asset_path) {
-      return new Response(JSON.stringify({ error: "No digital file attached to this product" }), {
-        status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (!order && product.creator_id !== userId) {
+      return json({ error: "Verified purchase required to access this file." }, 403);
     }
 
-    if (!order && product.creator_id !== userData.user.id) {
-      return new Response(JSON.stringify({ error: "Verified purchase required to access this file" }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    const match = String(product.asset_path).match(/^appwrite:\/\/digital-assets\/([A-Za-z0-9._-]+)$/);
+    if (!match) return json({ error: "This product file has not been migrated to Appwrite Storage." }, 409);
+    const fileId = match[1];
+    const bucketId = "digital-assets";
+    const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
-    const { data: signed, error: signErr } = await supabase.storage
-      .from("digital-assets")
-      .createSignedUrl(product.asset_path, 3600);
-
-    if (signErr || !signed?.signedUrl) {
-      return new Response(JSON.stringify({ error: signErr?.message ?? "Unable to generate download link" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    return new Response(
-      JSON.stringify({ download_url: signed.signedUrl, file_name: product.asset_file_name }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    const tokenRes = await fetch(`${endpoint}/storage/buckets/${bucketId}/files/${fileId}/tokens`, {
+      method: "POST",
+      headers: {
+        "X-Appwrite-Project": projectId,
+        "X-Appwrite-Key": apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ expire: expiry }),
     });
+    const tokenBody = await tokenRes.json().catch(() => ({}));
+    if (!tokenRes.ok || !tokenBody.token) {
+      return json({ error: tokenBody.message ?? "Unable to create a secure Appwrite download token." }, 502);
+    }
+
+    const downloadUrl = `${endpoint}/storage/buckets/${bucketId}/files/${fileId}/download?project=${encodeURIComponent(projectId)}&token=${encodeURIComponent(tokenBody.token)}`;
+    return json({ download_url: downloadUrl, file_name: product.asset_file_name ?? null });
+  } catch (err) {
+    return json({ error: String(err) }, 500);
   }
 });
