@@ -85,11 +85,11 @@ serve(async (req) => {
       body: JSON.stringify({ expire: expiry }),
     });
     const tokenBody = await tokenRes.json().catch(() => ({}));
-    if (!tokenRes.ok || !tokenBody.token) {
+    if (!tokenRes.ok || !tokenBody.secret) {
       return json({ error: tokenBody.message ?? "Unable to create a secure Appwrite download token." }, 502);
     }
 
-    const downloadUrl = `${endpoint}/storage/buckets/${bucketId}/files/${fileId}/download?project=${encodeURIComponent(projectId)}&token=${encodeURIComponent(tokenBody.token)}`;
+    const downloadUrl = `${endpoint}/storage/buckets/${bucketId}/files/${fileId}/download?project=${encodeURIComponent(projectId)}&token=${encodeURIComponent(tokenBody.secret)}`;
     return json({ download_url: downloadUrl, file_name: product.asset_file_name ?? null });
   } catch (err) {
     return json({ error: String(err) }, 500);
