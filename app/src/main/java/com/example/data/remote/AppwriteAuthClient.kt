@@ -136,6 +136,13 @@ class AppwriteAuthClient {
 
     fun getAccount(session: String): JSONObject = request("GET", "/account", session = session)
 
+    /** Creates a short-lived Appwrite JWT for authenticated Kora backend requests. */
+    fun createJWT(session: String): String {
+        val jwt = request("POST", "/account/jwts", JSONObject(), session).optString("jwt")
+        if (jwt.isBlank()) throw IOException("Appwrite did not return a backend JWT.")
+        return jwt
+    }
+
     fun updatePrefs(session: String, prefs: JSONObject) {
         request("PATCH", "/account/prefs", JSONObject().put("prefs", prefs), session)
     }
