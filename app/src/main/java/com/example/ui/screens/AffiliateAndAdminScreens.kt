@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.core.AppConfig
 import com.example.data.model.Product
 import com.example.data.model.UserProfile
@@ -199,6 +200,14 @@ enum class AdminTab { ANALYTICS, USERS, MODERATION, PAYMENTS, AFFILIATES, CONFIG
 fun AccountAndAdminScreen(
     uiState: KoraUiState,
     onOpenAuth: () -> Unit,
+    onOpenStudio: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onOpenAffiliates: () -> Unit,
+    onOpenStorefront: (String) -> Unit,
+    onRecoverPassword: (String) -> Unit,
+    onResendVerification: (String) -> Unit,
+    onMarkNotificationRead: (String) -> Unit,
+    onRefreshAccount: () -> Unit,
     onLogout: () -> Unit,
     onRefreshAdmin: () -> Unit,
     onToggleCreatorVerified: (UserProfile) -> Unit,
@@ -212,6 +221,8 @@ fun AccountAndAdminScreen(
 ) {
     val profile = uiState.currentProfile
     var adminTab by remember { mutableStateOf(AdminTab.ANALYTICS) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
+    var showPasswordResetDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(KoraSurface),
@@ -239,34 +250,177 @@ fun AccountAndAdminScreen(
         } else {
             item {
                 Surface(color = KoraWhite, shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, KoraOutline)) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column {
+                            Surface(color = KoraPurpleSoft, shape = RoundedCornerShape(50.dp), modifier = Modifier.size(58.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        (profile.fullName.ifBlank { profile.username }).firstOrNull()?.uppercase() ?: "K",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = KoraPurplePrimary,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(profile.fullName.ifBlank { profile.username }, style = MaterialTheme.typography.titleLarge, color = KoraInk)
                                 Text(profile.email, style = MaterialTheme.typography.bodyMedium, color = KoraMutedInk)
+                                Text("@${profile.username}", style = MaterialTheme.typography.labelMedium, color = KoraPurplePrimary)
                             }
                             Surface(color = KoraPurpleLight, shape = RoundedCornerShape(99.dp)) {
                                 Text(
                                     profile.role.uppercase(),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = KoraPurplePrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 )
                             }
                         }
-                        Text("Store handle: @${profile.username}", style = MaterialTheme.typography.labelMedium, color = KoraPurplePrimary)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(
+                                    if (profile.isVerified) Icons.Filled.Verified else Icons.Filled.Info,
+                                    contentDescription = null,
+                                    tint = if (profile.isVerified) KoraEmerald else KoraAmber,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Text(
+                                    if (profile.isVerified) "Verified account" else "Email verification pending",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (profile.isVerified) KoraEmerald else KoraAmber,
+                                )
+                            }
+                            TextButton(onClick = onRefreshAccount, enabled = !uiState.isBusy) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Refresh")
+                            }
+                        }
                         OutlinedButton(
-                            onClick = onLogout,
+                            onClick = { showLogoutDialog = true },
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.testTag("logout_button"),
+                            modifier = Modifier.testTag("logout_button").fillMaxWidth(),
                         ) {
                             Icon(Icons.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Sign Out")
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    KoraStatCard(
+                        title = "Purchases",
+                        value = "${uiState.buyerOrders.count { it.status == "paid" }}",
+                        subtitle = "Paid orders",
+                        icon = Icons.Filled.ShoppingBag,
+                        modifier = Modifier.weight(1f),
+                    )
+                    KoraStatCard(
+                        title = "Notifications",
+                        value = "${uiState.notifications.count { !it.isRead }}",
+                        subtitle = "Unread messages",
+                        icon = Icons.Filled.Notifications,
+                        accent = KoraPurplePrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            item {
+                Text("MY KORA", style = MaterialTheme.typography.labelLarge, color = KoraMutedInk)
+            }
+            item {
+                AccountActionRow(
+                    title = "My purchases & downloads",
+                    subtitle = "Access products you have purchased",
+                    icon = Icons.Filled.Inventory2,
+                    onClick = onOpenLibrary,
+                )
+            }
+            item {
+                AccountActionRow(
+                    title = "Creator Studio",
+                    subtitle = "Manage products, sales and your creator profile",
+                    icon = Icons.Filled.Dashboard,
+                    onClick = onOpenStudio,
+                )
+            }
+            item {
+                AccountActionRow(
+                    title = "My public store",
+                    subtitle = "Preview your storefront and published products",
+                    icon = Icons.Filled.Storefront,
+                    onClick = { onOpenStorefront(profile.username) },
+                )
+            }
+            item {
+                AccountActionRow(
+                    title = "Affiliate program",
+                    subtitle = "Referral links, commissions and payouts",
+                    icon = Icons.Filled.Campaign,
+                    onClick = onOpenAffiliates,
+                )
+            }
+
+            item {
+                Text("SECURITY & PREFERENCES", style = MaterialTheme.typography.labelLarge, color = KoraMutedInk)
+            }
+            item {
+                AccountActionRow(
+                    title = "Reset password",
+                    subtitle = "Receive a secure password-reset email",
+                    icon = Icons.Filled.LockReset,
+                    onClick = { showPasswordResetDialog = true },
+                )
+            }
+            if (!profile.isVerified) {
+                item {
+                    AccountActionRow(
+                        title = "Verify email address",
+                        subtitle = "Send a new verification message to ${profile.email}",
+                        icon = Icons.Filled.MarkEmailRead,
+                        onClick = { onResendVerification(profile.email) },
+                        enabled = !uiState.isBusy,
+                    )
+                }
+            }
+
+            if (uiState.notifications.isNotEmpty()) {
+                item {
+                    Text(
+                        "RECENT NOTIFICATIONS",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = KoraMutedInk,
+                    )
+                }
+                items(uiState.notifications.take(5), key = { it.id }) { notification ->
+                    Surface(
+                        onClick = { if (!notification.isRead) onMarkNotificationRead(notification.id) },
+                        color = if (notification.isRead) KoraWhite else KoraPurpleSoft,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, KoraOutline),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(notification.title, style = MaterialTheme.typography.titleSmall, color = KoraInk, modifier = Modifier.weight(1f))
+                                if (!notification.isRead) {
+                                    Surface(color = KoraPurplePrimary, shape = RoundedCornerShape(99.dp)) {
+                                        Text("NEW", color = KoraWhite, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                                    }
+                                }
+                            }
+                            Text(notification.message, style = MaterialTheme.typography.bodyMedium, color = KoraMutedInk)
                         }
                     }
                 }
@@ -447,6 +601,74 @@ fun AccountAndAdminScreen(
                     }
                 }
             }
+        }
+    }
+    if (showPasswordResetDialog && profile != null) {
+        AlertDialog(
+            onDismissRequest = { showPasswordResetDialog = false },
+            title = { Text("Reset your password?") },
+            text = { Text("Kora will request a secure password-reset email for ${profile.email}.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showPasswordResetDialog = false
+                    onRecoverPassword(profile.email)
+                }) { Text("Send email") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPasswordResetDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text("Sign out of Kora?") },
+            text = { Text("You can sign in again at any time.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showLogoutDialog = false
+                    onLogout()
+                }) { Text("Sign Out") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+}
+
+@Composable
+private fun AccountActionRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        color = KoraWhite,
+        shape = RoundedCornerShape(15.dp),
+        border = BorderStroke(1.dp, KoraOutline),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(color = KoraPurpleSoft, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(42.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = KoraPurplePrimary)
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = KoraInk)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = KoraMutedInk)
+            }
+            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = KoraMutedInk)
         }
     }
 }
