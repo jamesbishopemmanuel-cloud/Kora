@@ -57,7 +57,7 @@ jobs:
           fi
           test -s debug.keystore
 
-      - name: Configure Appwrite and Kora API
+      - name: Configure Appwrite (Kora API optional)
         env:
           KORA_API_URL: ${{ secrets.KORA_API_URL }}
           APPWRITE_ENDPOINT: ${{ secrets.APPWRITE_ENDPOINT }}
@@ -69,7 +69,6 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME}" != "pull_request" ]]; then
-            [[ "$KORA_API_URL" =~ ^https://[^/[:space:]]+/?$ ]] || { echo "ERROR: Add KORA_API_URL as an HTTPS backend URL GitHub secret." >&2; exit 1; }
             [[ "$APPWRITE_ENDPOINT" =~ ^https://[^/[:space:]]+/v1/?$ ]] || { echo "ERROR: APPWRITE_ENDPOINT must be an HTTPS Appwrite endpoint ending in /v1." >&2; exit 1; }
             [[ -n "${APPWRITE_PROJECT_ID//[[:space:]]/}" ]] || { echo "ERROR: APPWRITE_PROJECT_ID is missing." >&2; exit 1; }
           fi
