@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.data.local.SessionStorage
 import com.example.data.remote.SupabaseClientProvider
+import com.example.data.remote.AppwriteAuthClient
 import com.example.data.repository.KoraRepository
 import com.example.ui.KoraViewModel
 import com.example.ui.screens.*
@@ -55,7 +56,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val sessionStorage = SessionStorage(applicationContext)
         val clientProvider = SupabaseClientProvider(sessionStorage)
-        val repository = KoraRepository(clientProvider, sessionStorage)
+        val appwriteAuth = AppwriteAuthClient()
+        val repository = KoraRepository(clientProvider, sessionStorage, appwriteAuth)
 
         setContent {
             KoraTheme {
