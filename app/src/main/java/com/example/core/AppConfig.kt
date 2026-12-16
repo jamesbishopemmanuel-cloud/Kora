@@ -5,22 +5,16 @@ import java.text.NumberFormat
 import java.util.Locale
 
 object AppConfig {
-    val supabaseUrl: String
-        get() = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+    val koraApiUrl: String
+        get() = BuildConfig.KORA_API_URL.trim().trimEnd('/')
 
-    // New Supabase publishable keys are preferred; legacy anon keys remain supported.
-    val supabaseClientKey: String
-        get() = BuildConfig.SUPABASE_CLIENT_KEY.trim()
-
-    val supabaseAnonKey: String
-        get() = supabaseClientKey
+    val isBackendConfigured: Boolean
+        get() = koraApiUrl.startsWith("https://") && !koraApiUrl.contains("YOUR_")
 
     val appwriteEndpoint: String
         get() = BuildConfig.APPWRITE_ENDPOINT.trim().trimEnd('/')
     val appwriteProjectId: String
         get() = BuildConfig.APPWRITE_PROJECT_ID.trim()
-    val appwriteDatabaseId: String
-        get() = BuildConfig.APPWRITE_DATABASE_ID.trim()
     val appwriteRecoveryUrl: String
         get() = BuildConfig.APPWRITE_RECOVERY_URL.trim()
     val appwriteVerificationUrl: String
@@ -30,12 +24,6 @@ object AppConfig {
 
     val flutterwavePublicKey: String
         get() = BuildConfig.FLUTTERWAVE_PUBLIC_KEY.trim()
-
-    val isSupabaseConfigured: Boolean
-        get() = supabaseUrl.startsWith("https://") &&
-            !supabaseUrl.contains("YOUR_SUPABASE") &&
-            supabaseClientKey.isNotBlank() &&
-            !supabaseClientKey.startsWith("YOUR_")
 
     val isFlutterwaveConfigured: Boolean
         get() = flutterwavePublicKey.startsWith("FLWPUBK")
