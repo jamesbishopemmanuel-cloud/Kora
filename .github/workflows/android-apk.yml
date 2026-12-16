@@ -125,6 +125,7 @@ jobs:
           set -euo pipefail
           [[ "$APPWRITE_ENDPOINT" =~ ^https://[^/[:space:]]+/v1/?$ ]] || { echo "ERROR: APPWRITE_ENDPOINT must be an HTTPS Appwrite endpoint ending in /v1." >&2; exit 1; }
           [[ -n "${APPWRITE_PROJECT_ID//[[:space:]]/}" ]] || { echo "ERROR: APPWRITE_PROJECT_ID is missing." >&2; exit 1; }
+          [[ -n "${APPWRITE_DATABASE_ID//[[:space:]]/}" ]] || { echo "ERROR: APPWRITE_DATABASE_ID is missing." >&2; exit 1; }
           echo "Appwrite endpoint and project ID validated. API keys are not packaged in the Android APK."
 
       - name: Configure app environment
@@ -135,6 +136,7 @@ jobs:
           FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
           APPWRITE_ENDPOINT: ${{ secrets.APPWRITE_ENDPOINT }}
           APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID }}
+          APPWRITE_DATABASE_ID: ${{ secrets.APPWRITE_DATABASE_ID }}
           APPWRITE_RECOVERY_URL: ${{ secrets.APPWRITE_RECOVERY_URL }}
           APPWRITE_VERIFICATION_URL: ${{ secrets.APPWRITE_VERIFICATION_URL }}
         shell: bash
@@ -166,6 +168,7 @@ jobs:
           grep -Eq '^SUPABASE_(PUBLISHABLE|ANON)_KEY=.' .env
           grep -q '^APPWRITE_ENDPOINT=https://' .env
           grep -q '^APPWRITE_PROJECT_ID=.' .env
+          grep -q '^APPWRITE_DATABASE_ID=.' .env
           echo "Supabase data and Appwrite authentication configuration are ready."
 
       - name: Build APK
