@@ -67,7 +67,7 @@ data class CheckoutState(
 }
 
 data class KoraUiState(
-    val isSupabaseConfigured: Boolean = AppConfig.isSupabaseConfigured,
+    val isBackendConfigured: Boolean = AppConfig.isBackendConfigured,
     val isAppwriteConfigured: Boolean = AppConfig.isAppwriteConfigured,
     val isFlutterwaveConfigured: Boolean = AppConfig.isFlutterwaveConfigured,
     val session: StoredSession = StoredSession(),
@@ -150,7 +150,7 @@ class KoraViewModel(
                     if (profile != null) loadUserWorkspace(profile)
                 }
             }
-            if (AppConfig.isSupabaseConfigured) refreshMarketplace()
+            if (AppConfig.isBackendConfigured) refreshMarketplace()
             _uiState.update { it.copy(isInitialLoading = false) }
         }
     }
