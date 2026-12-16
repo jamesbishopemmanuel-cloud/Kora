@@ -53,5 +53,5 @@ class AppwriteAuthClient {
     fun updatePrefs(session: String, prefs: JSONObject) { request("PATCH", "/account/prefs", JSONObject().put("prefs", prefs), session) }
     fun deleteCurrentSession(session: String) { request("DELETE", "/account/sessions/current", session = session) }
     fun recoverPassword(email: String, url: String) { request("POST", "/account/recovery", JSONObject().put("email", email).put("url", url)) }
-    fun createVerification(session: String, url: String) { request("POST", "/account/verification", JSONObject().put("url", url), session) }
+    fun createVerification(session: String, userId: String, email: String, url: String) { request("POST", "/account/verification", JSONObject().put("userId", userId).put("email", email).put("url", url), session) }
 }
