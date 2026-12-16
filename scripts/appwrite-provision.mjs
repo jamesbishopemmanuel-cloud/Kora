@@ -141,4 +141,33 @@ for (const table of desiredTables) {
   }
 }
 
+
 console.log(`Appwrite schema check complete: ${desiredTables.length} tables checked. Existing tables and rows were not deleted or overwritten.`);
+
+// Provision Kora's required Storage buckets as part of the same setup.
+// Bucket IDs must exactly match the IDs used by AppwriteStorageClient.
+const requiredBuckets = [
+  { id: "avatars", name: "Kora Avatars" },
+  { id: "product-covers", name: "Kora Product Covers" },
+  { id: "digital-assets", name: "Kora Digital Assets" },
+];
+const existingBuckets = await listAll("/storage/buckets", "buckets");
+const existingBucketIds = new Set(existingBuckets.map(bucket => bucket.$id));
+
+for (const bucket of requiredBuckets) {
+  if (existingBucketIds.has(bucket.id)) {
+    console.log(`Storage bucket exists: ${bucket.id}`);
+    continue;
+  }
+  console.log(`Creating missing Storage bucket: ${bucket.id}`);
+  await api("POST", "/storage/buckets", {
+    bucketId: bucket.id,
+    name: bucket.name,
+    permissions: ['create("users")'],
+    fileSecurity: true,
+    enabled: true,
+    maximumFileSize: 50000000,
+  });
+}
+console.log("Appwrite Storage check complete: avatars, product-covers, and digital-assets are available.");
+
