@@ -399,6 +399,27 @@ class KoraViewModel(
         }
     }
 
+    fun updateAccountProfile(fullName: String, storeName: String, storeDescription: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, errorBanner = null) }
+            repository.updateAppwriteAccountProfile(fullName, storeName, storeDescription)
+                .onSuccess { updated ->
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            currentProfile = updated,
+                            successBanner = "Account profile saved to Appwrite",
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isBusy = false, errorBanner = error.message ?: "Unable to save account profile.")
+                    }
+                }
+        }
+    }
+
     fun switchRoleToCreator() {
         val profile = _uiState.value.currentProfile ?: return
         viewModelScope.launch {
