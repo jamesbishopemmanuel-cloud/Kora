@@ -130,6 +130,10 @@ jobs:
             printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "${SUPABASE_PUBLISHABLE_KEY:-}"
             printf 'SUPABASE_ANON_KEY=%s\n' "${SUPABASE_ANON_KEY:-}"
             printf 'FLUTTERWAVE_PUBLIC_KEY=%s\n' "${FLUTTERWAVE_PUBLIC_KEY:-}"
+            printf 'APPWRITE_ENDPOINT=%s\n' "${APPWRITE_ENDPOINT:-}"
+            printf 'APPWRITE_PROJECT_ID=%s\n' "${APPWRITE_PROJECT_ID:-}"
+            printf 'APPWRITE_RECOVERY_URL=%s\n' "${APPWRITE_RECOVERY_URL:-}"
+            printf 'APPWRITE_VERIFICATION_URL=%s\n' "${APPWRITE_VERIFICATION_URL:-}"
           } > .env
           chmod 600 .env
           grep -q '^SUPABASE_URL=https://' .env
@@ -142,7 +146,9 @@ jobs:
           test -s .env
           grep -q '^SUPABASE_URL=https://' .env
           grep -Eq '^SUPABASE_(PUBLISHABLE|ANON)_KEY=.' .env
-          echo "Gradle input contains the required Supabase URL and client key."
+          grep -q '^APPWRITE_ENDPOINT=https://' .env
+          grep -q '^APPWRITE_PROJECT_ID=.' .env
+          echo "Supabase data and Appwrite authentication configuration are ready."
 
       - name: Build APK
         run: ./gradlew --no-daemon --stacktrace clean :app:assembleDebug --no-build-cache --rerun-tasks
