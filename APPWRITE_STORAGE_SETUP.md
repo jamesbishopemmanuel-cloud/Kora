@@ -1,64 +1,55 @@
 # Kora Appwrite Storage setup
 
-Kora now uses one shared Appwrite Storage bucket for avatar, product-cover, and digital-asset uploads to remain compatible with Appwrite plans that allow only one bucket. Supabase remains the marketplace database and Edge Function host.
+Kora uses Appwrite for authentication and file storage. PostgreSQL stores marketplace records. The Android app does not connect directly to PostgreSQL.
 
-## 1. Let GitHub Actions create the required Storage buckets
+## 1. Create the Appwrite Storage bucket
 
-The Android build workflow now checks Appwrite Storage and automatically creates any missing buckets with these exact IDs:
+Create one Appwrite Storage bucket with this exact ID:
 
-| Bucket ID | Purpose |
-| --- | --- |
-| `avatars` | Profile pictures |
-| `product-covers` | Product cover images |
-| `digital-assets` | Private files attached to products |
+- `avatars`
 
-The workflow checks only the existing `avatars` bucket and creates it only if missing. It does not attempt to create extra buckets, avoiding the Appwrite plan-limit error. File-level permissions make avatar and cover files publicly readable while keeping digital product files private.
+Kora maps its logical categories (avatars, product covers, and private digital assets) to this shared physical bucket to support Appwrite projects with a one-bucket limit.
 
-Kora assigns file-level permissions during upload:
-- Avatar and product-cover files: public Read, so storefront images can display without a login.
-- Digital assets: Read for the uploading creator only. Downloads are issued by the backend after it verifies a paid order.
+Uploads use the signed-in user's Appwrite session:
+- Avatar and product-cover files are uploaded with public-read permissions.
+- Digital product files are private and readable by the uploading creator.
 
-## 2. Configure GitHub Actions and Supabase secrets
+## 2. Configure the Kora backend
 
-In GitHub repository **Settings → Secrets and variables → Actions**, ensure these Appwrite secrets are set:
+Deploy the Node.js service in `backend/` with Node.js 20 or newer. Set the start command to `npm start` and health-check path to `/health`.
 
+Configure these backend-only environment variables:
+
+- `DATABASE_URL`: PostgreSQL connection string.
+- `APPWRITE_ENDPOINT`: Appwrite endpoint ending in `/v1`.
+- `APPWRITE_PROJECT_ID`: Appwrite project ID.
+- `APPWRITE_API_KEY`: server-only Appwrite API key with Storage permissions needed to create file tokens.
+- `FLUTTERWAVE_SECRET_KEY`: server-only Flutterwave secret key.
+- `PGSSL=true` if your PostgreSQL provider requires TLS.
+
+Never put `DATABASE_URL`, `APPWRITE_API_KEY`, or `FLUTTERWAVE_SECRET_KEY` in Android BuildConfig, the app's `.env`, or a publicly accessible repository file.
+
+## 3. Configure GitHub Actions
+
+In GitHub repository **Settings → Secrets and variables → Actions**, set:
+
+- `KORA_API_URL`: deployed Kora backend HTTPS URL, without a trailing slash.
 - `APPWRITE_ENDPOINT`
 - `APPWRITE_PROJECT_ID`
-- `APPWRITE_DATABASE_ID`
-- `APPWRITE_API_KEY`
+- `APPWRITE_RECOVERY_URL` (optional)
+- `APPWRITE_VERIFICATION_URL` (optional)
+- `FLUTTERWAVE_PUBLIC_KEY` (optional)
 
-The Appwrite API key needs the TablesDB read/write permissions used by the schema provisioner and Storage read/write permissions to list and create buckets. Keep this key server-side in GitHub Actions; never embed it in the Android APK.
+The Appwrite API key and PostgreSQL connection string are backend secrets only. They are not passed to the Android build.
 
-Configure the Supabase Edge Function secrets
+## 4. Create the PostgreSQL schema
 
-The Android APK does not contain an Appwrite API key. The private download function needs a server-side key to create short-lived Appwrite file tokens.
+Create a PostgreSQL database and run `postgres/schema.sql` once in its SQL editor. The schema uses Appwrite user IDs as text keys and does not depend on Supabase Auth or Supabase Row Level Security.
 
-In the Supabase project, open **Edge Functions → Secrets** and add:
+## 5. Private downloads
 
-- `APPWRITE_ENDPOINT` = your Appwrite endpoint, e.g. `https://fra.cloud.appwrite.io/v1`
-- `APPWRITE_PROJECT_ID` = your Appwrite project ID
-- `APPWRITE_API_KEY` = your Appwrite server API key
+The app stores private digital product files in Appwrite. When a buyer requests a download, the Kora backend checks for a paid order in PostgreSQL and then creates an Appwrite file token. The resulting URL is a bearer link; treat it as private.
 
-Give that Appwrite key only the `tokens.write` scope needed by the download function. Do not place this key in Android source, Gradle BuildConfig, or the app's `.env`.
+## Migration note
 
-Keep the existing Supabase Edge Function secrets:
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-
-## 3. Deploy the updated download function
-
-Deploy the repository function at:
-
-`supabase/functions/get-download-url/index.ts`
-
-The function validates the signed-in Appwrite session, checks the Supabase order is paid (or the requester is the product creator), and creates a permanent Appwrite file token with no expiry. The returned URL is a bearer link: anyone who receives it can download the file. Keep it private and revoke the token in Appwrite if access must be stopped.
-
-## 4. Rebuild the Android app
-
-Push the updated code to the `main` branch or run the workflow manually. The setup step runs before the APK build and creates missing Appwrite database tables/columns and the shared Storage bucket.
-
-The GitHub Actions workflow builds the Android app using the Appwrite endpoint and project ID. The Appwrite API key is not passed to Gradle and is not packaged in the APK.
-
-## Important migration note
-
-New uploads use Appwrite. Existing files already stored in Supabase Storage are not copied automatically. Products with old Supabase asset paths must be re-uploaded to Kora after the Appwrite buckets and download function are configured.
+Existing files in Supabase Storage are not copied automatically. Products with old Supabase asset paths must be uploaded again through Kora's Appwrite upload flow and their product records updated to the new `appwrite://digital-assets/{fileId}` format.
