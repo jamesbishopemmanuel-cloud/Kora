@@ -122,7 +122,7 @@ function addReadPolicy(table, req, where, values) {
   if (!uid && !PUBLIC_READ.has(table) && table !== 'affiliate_clicks') {
     throw Object.assign(new Error('Sign in to access this information.'), { status: 401 });
   }
-  const user = uid ? addValue(values, uid) : null;
+  const user = uid && !['profiles','course_modules','course_lessons','reviews','platform_settings'].includes(table) ? addValue(values, uid) : null;
   switch (table) {
     case 'profiles':
     case 'course_modules':
@@ -244,11 +244,15 @@ app.all('/rest/v1/:table', optionalAuth, async (req, res) => {
           case 'profiles':
             data.id = req.user.id;
             data.email = req.user.email;
+            data.is_verified = false;
+            data.is_suspended = false;
             if (!['customer','creator'].includes(data.role)) data.role = 'customer';
             break;
           case 'products':
             if (!isCreator(req)) return res.status(403).json({ error: 'A creator account is required to publish products.' });
             data.creator_id = req.user.id;
+            data.sales_count = 0;
+            data.rating_avg = 0;
             delete data.id;
             break;
           case 'course_modules': {
@@ -277,6 +281,7 @@ app.all('/rest/v1/:table', optionalAuth, async (req, res) => {
             break;
           case 'affiliates':
             data.user_id = req.user.id;
+            data.status = 'pending';
             delete data.id;
             break;
           case 'affiliate_clicks': {
@@ -287,6 +292,7 @@ app.all('/rest/v1/:table', optionalAuth, async (req, res) => {
           }
           case 'payouts':
             data.user_id = req.user.id;
+            data.status = 'pending';
             delete data.id;
             break;
           case 'reviews':
@@ -308,6 +314,7 @@ app.all('/rest/v1/:table', optionalAuth, async (req, res) => {
             const order = await pool.query('SELECT id FROM public.orders WHERE id = $1 AND buyer_id = $2', [data.order_id, req.user.id]);
             if (!order.rowCount) return res.status(403).json({ error: 'You can only request a refund for your own order.' });
             data.requester_id = req.user.id;
+            data.status = 'pending';
             delete data.id;
             break;
           }
@@ -432,7 +439,6 @@ app.post('/functions/v1/init-payment', optionalAuth, async (req, res) => {
         discount = row.discount_type === 'percent'
           ? Number((subtotal * Number(row.discount_value) / 100).toFixed(2))
           : Math.min(subtotal, Number(row.discount_value));
-        await client.query('UPDATE public.coupons SET used_count = used_count + 1 WHERE id = $1', [row.id]);
       }
     }
     const total = Math.max(0, Number((subtotal - discount).toFixed(2)));
@@ -518,6 +524,7 @@ app.post('/functions/v1/verify-payment', optionalAuth, async (req, res) => {
       const order = locked.rows[0];
       if (order.status !== 'paid') {
         await client.query("UPDATE public.orders SET status = 'paid' WHERE id = $1", [order.id]);
+        if (order.coupon_code) await client.query('UPDATE public.coupons SET used_count = used_count + 1 WHERE creator_id = $1 AND code = $2', [order.creator_id, order.coupon_code]);
         await client.query(
           'UPDATE public.transactions SET status = \'success\', payment_method = $1, gateway_response = $2, verified_at = NOW() WHERE reference = $3',
           [tx.payment_type || 'card', tx.processor_response || 'Approved', reference]
