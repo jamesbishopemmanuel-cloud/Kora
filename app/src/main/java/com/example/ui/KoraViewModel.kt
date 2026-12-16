@@ -198,9 +198,8 @@ class KoraViewModel(
                 )
             }
 
-            if (profile.role == "creator" || profile.role == "admin") {
-                loadCreatorWorkspace(profile.id)
-            }
+            // Creator Studio is available to every registered account.
+            loadCreatorWorkspace(profile.id)
             if (profile.role == "admin") {
                 loadAdminWorkspace()
             }
