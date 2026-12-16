@@ -6,7 +6,7 @@ import com.example.core.AppConfig
 import com.example.data.local.SessionStorage
 import com.example.data.local.StoredSession
 import com.example.data.model.*
-import com.example.data.remote.SupabaseClientProvider
+import com.example.data.remote.KoraApiClientProvider
 import com.example.data.remote.AppwriteAuthClient
 import com.example.data.remote.AppwriteStorageClient
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +19,7 @@ import retrofit2.HttpException
 import java.util.UUID
 
 class KoraRepository(
-    private val client: SupabaseClientProvider,
+    private val client: KoraApiClientProvider,
     private val sessionStorage: SessionStorage,
     private val appwriteAuth: AppwriteAuthClient,
     private val appwriteStorage: AppwriteStorageClient,
@@ -27,10 +27,10 @@ class KoraRepository(
     val sessionFlow: Flow<StoredSession> = sessionStorage.sessionFlow
 
     private suspend fun <T> safeCall(block: suspend () -> T): Result<T> = withContext(Dispatchers.IO) {
-        if (!AppConfig.isSupabaseConfigured) {
+        if (!AppConfig.isBackendConfigured) {
             return@withContext Result.failure(
                 IllegalStateException(
-                    "Supabase is not configured. Add SUPABASE_URL and either SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY to GitHub Actions secrets, then rebuild Kora."
+                    "Kora PostgreSQL API is not configured. Add the KORA_API_URL GitHub Actions secret and rebuild Kora."
                 )
             )
         }
@@ -38,7 +38,7 @@ class KoraRepository(
             Result.success(block())
         } catch (e: HttpException) {
             val raw = e.response()?.errorBody()?.string().orEmpty()
-            val msg = parseSupabaseError(raw).ifBlank { "Request failed (${e.code()})" }
+            val msg = parseBackendError(raw).ifBlank { "Request failed (${e.code()})" }
             Result.failure(IllegalStateException(msg))
         } catch (e: Exception) {
             Result.failure(IllegalStateException(e.localizedMessage ?: "Network error"))
@@ -81,7 +81,7 @@ class KoraRepository(
                 storeName = if (role == "creator") storeName?.trim()?.ifBlank { "${fullName}'s Store" } else null,
                 storeDescription = if (role == "creator") "Digital products, guides, and memberships by ${fullName.trim()}." else null,
             )
-            // Supabase remains the marketplace/data backend; its public client key is used separately.
+            // Save the Appwrite identity in the PostgreSQL marketplace profile.
             runCatching { client.restApi.upsertProfile(ProfileUpsert(profile.id, profile.email, profile.fullName, profile.username, profile.role, profile.storeName, profile.storeDescription)) }
             profile
         }
@@ -179,8 +179,6 @@ class KoraRepository(
             val current = sessionStorage.current()
             if (current.authProvider == "appwrite" && !current.accessToken.isNullOrBlank()) {
                 runCatching { appwriteAuth.deleteCurrentSession(current.accessToken) }
-            } else if (AppConfig.isSupabaseConfigured) {
-                runCatching { client.authApi.logout() }
             }
             sessionStorage.clearSession()
         }
@@ -377,7 +375,7 @@ class KoraRepository(
     suspend fun getSignedDownloadUrl(productId: String): Result<DownloadUrlResponse> = safeCall {
         val session = sessionStorage.current()
         check(session.authProvider == "appwrite" && !session.accessToken.isNullOrBlank()) { "Sign in with your Kora account before downloading." }
-        val resp = client.functionsApi.getDownloadUrl(session.accessToken.orEmpty(), DownloadUrlRequest(productId))
+        val resp = client.functionsApi.getDownloadUrl(DownloadUrlRequest(productId))
         if (!resp.error.isNullOrBlank()) throw IllegalStateException(resp.error)
         resp
     }
