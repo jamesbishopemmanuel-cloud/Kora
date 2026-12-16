@@ -19,6 +19,8 @@ object AppConfig {
         get() = BuildConfig.APPWRITE_ENDPOINT.trim().trimEnd('/')
     val appwriteProjectId: String
         get() = BuildConfig.APPWRITE_PROJECT_ID.trim()
+    val appwriteDatabaseId: String
+        get() = BuildConfig.APPWRITE_DATABASE_ID.trim()
     val appwriteRecoveryUrl: String
         get() = BuildConfig.APPWRITE_RECOVERY_URL.trim()
     val appwriteVerificationUrl: String
