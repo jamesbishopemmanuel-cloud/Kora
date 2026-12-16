@@ -140,7 +140,7 @@ fun ConfigNoticeCard(
                     color = KoraPurpleDark,
                 )
                 Text(
-                    text = "Add SUPABASE_URL, SUPABASE_ANON_KEY, and PAYSTACK_PUBLIC_KEY in AI Studio Secrets, then run supabase/schema.sql and deploy the Edge Functions.",
+                    text = "Set KORA_API_URL, APPWRITE_ENDPOINT, and APPWRITE_PROJECT_ID in GitHub Actions secrets, then deploy the Kora API and run postgres/schema.sql in your PostgreSQL database.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = KoraMutedInk,
                 )
