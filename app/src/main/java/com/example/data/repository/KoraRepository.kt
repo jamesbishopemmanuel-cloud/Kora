@@ -225,22 +225,32 @@ class KoraRepository(
         }
     }
 
+    // Demo/sample listings are never shown as real marketplace inventory.
+    private fun Product.isDemoListing(): Boolean {
+        val text = "$title $description $slug".lowercase()
+        val markers = listOf(
+            "demo product", "sample product", "test product", "example product",
+            "placeholder product", "[demo]", "[sample]", "[test]", "dummy listing",
+        )
+        return markers.any(text::contains)
+    }
+
     // --- Products ---
 
     suspend fun getPublishedProducts(): Result<List<Product>> = safeCall {
-        client.restApi.getProducts(statusFilter = "eq.published")
+        client.restApi.getProducts(statusFilter = "eq.published").filterNot { it.isDemoListing() }
     }
 
     suspend fun getCreatorProducts(creatorId: String): Result<List<Product>> = safeCall {
-        client.restApi.getProducts(creatorFilter = "eq.$creatorId")
+        client.restApi.getProducts(creatorFilter = "eq.$creatorId").filterNot { it.isDemoListing() }
     }
 
     suspend fun getAllProductsAdmin(): Result<List<Product>> = safeCall {
-        client.restApi.getProducts()
+        client.restApi.getProducts().filterNot { it.isDemoListing() }
     }
 
     suspend fun getProductById(productId: String): Result<Product?> = safeCall {
-        client.restApi.getProducts(idFilter = "eq.$productId").firstOrNull()
+        client.restApi.getProducts(idFilter = "eq.$productId").firstOrNull()?.takeUnless { it.isDemoListing() }
     }
 
     suspend fun createProduct(payload: ProductDraftPayload): Result<Product> = safeCall {
