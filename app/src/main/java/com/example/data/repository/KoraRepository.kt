@@ -45,7 +45,7 @@ class KoraRepository(
         }
     }
 
-    private fun parseSupabaseError(raw: String): String {
+    private fun parseBackendError(raw: String): String {
         if (raw.isBlank()) return ""
         return try {
             val json = JSONObject(raw)
