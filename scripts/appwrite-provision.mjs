@@ -108,8 +108,24 @@ const sql = fs.readFileSync(schemaPath, "utf8");
 const desiredTables = parseTables(sql);
 console.log(`Checking Appwrite database ${databaseId}; ${desiredTables.length} Kora tables are defined.`);
 
-const database = await api("GET", `/tablesdb/${encodeURIComponent(databaseId)}`);
-if (database.enabled === false) throw new Error("The configured Appwrite database is disabled.");
+// The configured database is part of Kora's managed infrastructure too.
+let database;
+try {
+  database = await api("GET", `/tablesdb/${encodeURIComponent(databaseId)}`);
+  console.log(`Database exists: ${databaseId}`);
+} catch (error) {
+  if (!String(error?.message || error).includes("HTTP 404")) throw error;
+  console.log(`Creating missing Appwrite database: ${databaseId}`);
+  database = await api("POST", "/tablesdb", {
+    databaseId,
+    name: "Kora",
+    enabled: true,
+  });
+}
+if (database.enabled === false) {
+  console.log("Enabling disabled Kora database.");
+  await api("PATCH", `/tablesdb/${encodeURIComponent(databaseId)}`, { enabled: true });
+}
 
 const existingTables = await listAll(`/tablesdb/${encodeURIComponent(databaseId)}/tables`, "tables");
 const existingById = new Map(existingTables.map(table => [table.$id, table]));
@@ -170,4 +186,11 @@ for (const bucket of requiredBuckets) {
   });
 }
 console.log("Appwrite Storage check complete: avatars, product-covers, and digital-assets are available.");
+
+console.log("");
+console.log("Kora Appwrite provisioning summary:");
+console.log(`- Database: ${databaseId}`);
+console.log(`- Tables checked: ${desiredTables.length}`);
+console.log(`- Storage buckets checked: ${requiredBuckets.length}`);
+console.log("- Missing supported resources were created; existing data was preserved.");
 
