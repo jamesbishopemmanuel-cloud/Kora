@@ -15,6 +15,17 @@ object AppConfig {
     val supabaseAnonKey: String
         get() = supabaseClientKey
 
+    val appwriteEndpoint: String
+        get() = BuildConfig.APPWRITE_ENDPOINT.trim().trimEnd('/')
+    val appwriteProjectId: String
+        get() = BuildConfig.APPWRITE_PROJECT_ID.trim()
+    val appwriteRecoveryUrl: String
+        get() = BuildConfig.APPWRITE_RECOVERY_URL.trim()
+    val appwriteVerificationUrl: String
+        get() = BuildConfig.APPWRITE_VERIFICATION_URL.trim()
+    val isAppwriteConfigured: Boolean
+        get() = appwriteEndpoint.startsWith("https://") && appwriteProjectId.isNotBlank() && !appwriteProjectId.startsWith("YOUR_")
+
     val flutterwavePublicKey: String
         get() = BuildConfig.FLUTTERWAVE_PUBLIC_KEY.trim()
 
