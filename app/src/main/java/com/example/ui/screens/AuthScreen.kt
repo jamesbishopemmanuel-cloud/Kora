@@ -85,8 +85,8 @@ fun AuthScreen(
                 )
                 Text(
                     when (mode) {
-                        AuthMode.LOGIN -> "Sign in to continue to your Kora marketplace."
-                        AuthMode.SIGNUP -> "Join Kora to discover or sell digital products."
+                        AuthMode.LOGIN -> "Sign in to continue to your Kavora marketplace."
+                        AuthMode.SIGNUP -> "Join Kavora to discover or sell digital products."
                         AuthMode.FORGOT_PASSWORD -> "We’ll email you a secure password reset link."
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -140,7 +140,7 @@ fun AuthScreen(
                             onValueChange = { username = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '_' || c == '-' } },
                             modifier = Modifier.fillMaxWidth().testTag("signup_username_input"),
                             label = { Text("Username / store handle") },
-                            supportingText = { Text("Your Kora profile address") },
+                            supportingText = { Text("Your Kavora profile address") },
                             leadingIcon = { Icon(Icons.Default.AlternateEmail, null) },
                             singleLine = true, shape = RoundedCornerShape(14.dp),
                         )
@@ -189,7 +189,7 @@ fun AuthScreen(
 
                 if (!uiState.isSupabaseConfigured) {
                     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        Text("Supabase is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to GitHub Actions secrets, then rebuild Kora.", modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
+                        Text("Supabase is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to GitHub Actions secrets, then rebuild Kavora.", modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
@@ -233,7 +233,7 @@ fun AuthScreen(
                     Text(
                         when (mode) {
                             AuthMode.LOGIN -> "Sign in securely"
-                            AuthMode.SIGNUP -> "Create Kora account"
+                            AuthMode.SIGNUP -> "Create Kavora account"
                             AuthMode.FORGOT_PASSWORD -> "Send reset link"
                         },
                         fontWeight = FontWeight.Bold,
@@ -252,6 +252,6 @@ fun AuthScreen(
             }
         }
         Spacer(Modifier.height(20.dp))
-        Text("By continuing, you agree to use Kora responsibly.", style = MaterialTheme.typography.labelSmall, color = KoraMutedInk)
+        Text("By continuing, you agree to use Kavora responsibly.", style = MaterialTheme.typography.labelSmall, color = KoraMutedInk)
     }
 }
