@@ -37,7 +37,7 @@ data class ProfileUpsert(
 data class ProfileUpdate(
     @Json(name = "full_name") val fullName: String? = null,
     @Json(name = "store_name") val storeName: String? = null,
-    // Store descriptions are kept in Appwrite account preferences, not this legacy table.
+    // Store descriptions are stored in Supabase Auth user metadata and the Kora profile record.
     @Json(ignore = true) val storeDescription: String? = null,
     @Json(name = "avatar_url") val avatarUrl: String? = null,
     @Json(name = "bank_name") val bankName: String? = null,
