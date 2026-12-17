@@ -64,18 +64,18 @@ Run `postgres/schema.sql` in the Supabase SQL Editor. The Kavora Node API uses t
 
 ## 4. Android GitHub Actions secrets
 
-Add these repository secrets. `SUPABASE_URL` is required, plus at least one of `SUPABASE_PUBLISHABLE_KEY` or `SUPABASE_ANON_KEY`:
+Add these repository secrets. `SUPABASE_URL` is required, plus at least one of `SUPABASE_PUBLISHABLE_KEY` or `SUPABASE_ANON_KEY`. `KORA_API_URL` is optional:
 
 - `SUPABASE_URL` — Project URL, for example `https://project-ref.supabase.co`.
 - `SUPABASE_PUBLISHABLE_KEY` — Current publishable key from the Supabase API keys page (recommended).
 - `SUPABASE_ANON_KEY` — Legacy anon/public key. The app accepts this when the publishable key is not set; you may set both, and the publishable key takes priority.
 - `SUPABASE_REDIRECT_URL` — Optional password recovery redirect URL.
-- `KORA_API_URL` — **Required.** HTTPS base URL of the deployed Kavora Node API, without a trailing slash. Do not put the Supabase project URL here.
+- `KORA_API_URL` — Optional override for the API base URL. Leave it unset to use `SUPABASE_URL` automatically for Supabase REST and Edge Function requests.
 - `FLUTTERWAVE_PUBLIC_KEY` — Public Flutterwave key.
 
 The Android app sends the selected public Supabase key in the `apikey` header. It prefers `SUPABASE_PUBLISHABLE_KEY` and falls back to `SUPABASE_ANON_KEY`; neither key replaces the private server-side service-role key.
 
-The app calls the Kavora Node API for marketplace records, checkout, payment verification, and protected downloads. If `KORA_API_URL` is empty, the app previously tried to contact the placeholder host `unconfigured.kora.invalid`, causing the “Unable to resolve host” error. The Android workflow now stops with a clear configuration error instead of producing an APK that cannot reach its API.
+The app calls the Kavora Node API for marketplace records, checkout, payment verification, and protected downloads. If `KORA_API_URL` is empty, Kavora now automatically uses `SUPABASE_URL` instead of the invalid placeholder host `unconfigured.kora.invalid`. This removes the need for a separate API URL for Supabase REST and Edge Function endpoints. Payment and secure-download features still require their corresponding Supabase Edge Functions or a separately deployed trusted backend.
 
 ## 5. Kavora API host environment
 
@@ -90,6 +90,6 @@ Set these variables on the backend host, not in the Android app:
 - `SUPABASE_SERVICE_ROLE_KEY` — Server-only key. Never add it to Android build secrets or the APK.
 - `FLUTTERWAVE_SECRET_KEY` — Server-only Flutterwave secret.
 
-After the API service is deployed and its `/health` endpoint reports a connected database, copy its HTTPS service URL into the GitHub Actions `KORA_API_URL` secret, then run the Android APK workflow.
+If you deploy a separate Kavora Node API for custom server routes, set its HTTPS address as the optional `KORA_API_URL` override. Otherwise, leave it unset and use Supabase as the API base.
 
 Never put `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `FLUTTERWAVE_SECRET_KEY` in the Android app, BuildConfig, or GitHub Android build secrets.
