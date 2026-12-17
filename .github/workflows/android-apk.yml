@@ -77,6 +77,7 @@ jobs:
             printf 'KORA_API_URL=%s\n' "${KORA_API_URL:-}"
             printf 'SUPABASE_URL=%s\n' "${SUPABASE_URL:-}"
             printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "${SUPABASE_PUBLISHABLE_KEY:-}"
+            printf 'SUPABASE_ANON_KEY=%s\\n' "${SUPABASE_ANON_KEY:-}"
             printf 'SUPABASE_REDIRECT_URL=%s\n' "${SUPABASE_REDIRECT_URL:-}"
             printf 'FLUTTERWAVE_PUBLIC_KEY=%s\n' "${FLUTTERWAVE_PUBLIC_KEY:-}"
           } > .env
