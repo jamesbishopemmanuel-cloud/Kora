@@ -68,7 +68,7 @@ data class CheckoutState(
 
 data class KoraUiState(
     val isBackendConfigured: Boolean = AppConfig.isBackendConfigured,
-    val isAppwriteConfigured: Boolean = AppConfig.isAppwriteConfigured,
+    val isSupabaseConfigured: Boolean = AppConfig.isSupabaseConfigured,
     val isFlutterwaveConfigured: Boolean = AppConfig.isFlutterwaveConfigured,
     val session: StoredSession = StoredSession(),
     val currentProfile: UserProfile? = null,
@@ -144,7 +144,7 @@ class KoraViewModel(
     fun bootstrap() {
         viewModelScope.launch {
             _uiState.update { it.copy(isInitialLoading = true, errorBanner = null) }
-            if (AppConfig.isAppwriteConfigured) {
+            if (AppConfig.isSupabaseConfigured) {
                 repository.refreshSessionIfNeeded().onSuccess { profile ->
                     _uiState.update { it.copy(currentProfile = profile) }
                     if (profile != null) loadUserWorkspace(profile)
@@ -291,7 +291,7 @@ class KoraViewModel(
                         _uiState.update {
                             it.copy(
                                 isBusy = false,
-                                authNotice = "Appwrite created your account. Check your email for a verification message if verification is enabled.",
+                                authNotice = "Supabase created your account. Check your email for a verification message if verification is enabled.",
                             )
                         }
                         onSuccess(true)
@@ -402,13 +402,13 @@ class KoraViewModel(
     fun updateAccountProfile(fullName: String, storeName: String, storeDescription: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, errorBanner = null) }
-            repository.updateAppwriteAccountProfile(fullName, storeName, storeDescription)
+            repository.updateSupabaseAccountProfile(fullName, storeName, storeDescription)
                 .onSuccess { updated ->
                     _uiState.update {
                         it.copy(
                             isBusy = false,
                             currentProfile = updated,
-                            successBanner = "Account profile saved to Appwrite",
+                            successBanner = "Account profile saved to Supabase",
                         )
                     }
                 }
