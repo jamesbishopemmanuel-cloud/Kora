@@ -57,7 +57,7 @@ fun CreatorDashboardScreen(
         Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             EmptyStateView(
                 title = "Sign in to access Creator Studio",
-                description = "Manage products, analytics, coupons, and verified Paystack payouts from your Kora Studio.",
+                description = "Manage products, analytics, coupons, and verified Paystack payouts from your Kavora Studio.",
             )
         }
         return
@@ -105,7 +105,7 @@ fun CreatorDashboardScreen(
                 Column {
                     Text("Your digital store", style = MaterialTheme.typography.headlineLarge, color = KoraInk)
                     Text(
-                        text = "kora.app/store/${profile.username}",
+                        text = "Kavora • Storefront /${profile.username}",
                         style = MaterialTheme.typography.labelSmall,
                         color = KoraPurplePrimary,
                     )
