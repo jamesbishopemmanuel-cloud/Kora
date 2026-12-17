@@ -429,7 +429,7 @@ class KoraViewModel(
                 ProfileUpdate(
                     role = "creator",
                     storeName = profile.storeName ?: "${profile.fullName.ifBlank { profile.username }} Store",
-                    storeDescription = profile.storeDescription ?: "Digital creator storefront on Kora.",
+                    storeDescription = profile.storeDescription ?: "Digital creator storefront on Kavora.",
                 ),
             ).onSuccess { updated ->
                 _uiState.update { it.copy(isBusy = false, currentProfile = updated, successBanner = "Creator Studio unlocked!") }
