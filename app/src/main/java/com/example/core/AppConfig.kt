@@ -15,13 +15,19 @@ object AppConfig {
         get() = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
     val supabasePublishableKey: String
         get() = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
+    val supabaseAnonKey: String
+        get() = BuildConfig.SUPABASE_ANON_KEY.trim()
+
+    // Prefer the current publishable key; accept the legacy anon key as a fallback.
+    val supabaseApiKey: String
+        get() = supabasePublishableKey.ifBlank { supabaseAnonKey }
     val supabaseRedirectUrl: String
         get() = BuildConfig.SUPABASE_REDIRECT_URL.trim()
     val isSupabaseConfigured: Boolean
         get() = supabaseUrl.startsWith("https://") &&
-            supabasePublishableKey.isNotBlank() &&
+            supabaseApiKey.isNotBlank() &&
             !supabaseUrl.contains("YOUR_") &&
-            !supabasePublishableKey.contains("YOUR_")
+            !supabaseApiKey.contains("YOUR_")
 
     val flutterwavePublicKey: String
         get() = BuildConfig.FLUTTERWAVE_PUBLIC_KEY.trim()
