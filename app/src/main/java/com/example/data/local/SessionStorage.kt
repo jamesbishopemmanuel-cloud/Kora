@@ -16,7 +16,7 @@ data class StoredSession(
     val userId: String? = null,
     val email: String? = null,
     val pendingReferralCode: String? = null,
-    val authProvider: String = "appwrite",
+    val authProvider: String = "supabase",
 ) {
     val isLoggedIn: Boolean get() = !accessToken.isNullOrBlank() && !userId.isNullOrBlank()
 }
@@ -38,7 +38,7 @@ class SessionStorage(private val context: Context) {
             userId = prefs[Keys.USER_ID],
             email = prefs[Keys.EMAIL],
             pendingReferralCode = prefs[Keys.REFERRAL_CODE],
-            authProvider = prefs[Keys.AUTH_PROVIDER] ?: "appwrite",
+            authProvider = prefs[Keys.AUTH_PROVIDER] ?: "supabase",
         )
     }
 
@@ -49,7 +49,7 @@ class SessionStorage(private val context: Context) {
         refreshToken: String,
         userId: String,
         email: String,
-        authProvider: String = "appwrite",
+        authProvider: String = "supabase",
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.ACCESS_TOKEN] = accessToken
