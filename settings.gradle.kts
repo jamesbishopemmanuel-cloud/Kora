@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Kora"
+rootProject.name = "Kavora"
 
 include(":app")
