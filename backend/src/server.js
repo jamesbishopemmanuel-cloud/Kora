@@ -7,7 +7,7 @@ import rateLimit from 'express-rate-limit';
 import pg from 'pg';
 
 const { Pool } = pg;
-for (const key of ['DATABASE_URL', 'APPWRITE_ENDPOINT', 'APPWRITE_PROJECT_ID']) {
+for (const key of ['DATABASE_URL', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY']) {
   if (!process.env[key]) throw new Error('Missing required environment variable: ' + key);
 }
 const app = express();
@@ -66,27 +66,28 @@ async function optionalAuth(req, res, next) {
     if (!header) return next();
     if (!header.startsWith('Bearer ')) return res.status(401).json({ error: 'Invalid authorization header.' });
     const jwt = header.slice(7).trim();
-    const response = await fetch(endpoint(process.env.APPWRITE_ENDPOINT) + '/account', {
+    const response = await fetch(endpoint(process.env.SUPABASE_URL) + '/auth/v1/user', {
       headers: {
-        'X-Appwrite-Project': process.env.APPWRITE_PROJECT_ID,
-        'X-Appwrite-JWT': jwt,
-        'Accept': 'application/json'
+        apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
+        Authorization: 'Bearer ' + jwt,
+        Accept: 'application/json'
       }
     });
-    const account = await response.json().catch(() => ({}));
-    if (!response.ok || !account.$id) {
-      return res.status(401).json({ error: 'Your Appwrite session is invalid or expired. Please sign in again.' });
+    const user = await response.json().catch(() => ({}));
+    if (!response.ok || !user.id) {
+      return res.status(401).json({ error: 'Your Supabase session is invalid or expired. Please sign in again.' });
     }
-    req.user = { id: account.$id, email: account.email || '', name: account.name || '' };
-    req.role = await roleFor(account.$id);
+    const metadata = user.user_metadata || {};
+    req.user = { id: user.id, email: user.email || '', name: metadata.full_name || user.email || '' };
+    req.role = await roleFor(user.id);
     return next();
   } catch {
-    return res.status(503).json({ error: 'Appwrite authentication is temporarily unavailable.' });
+    return res.status(503).json({ error: 'Supabase authentication is temporarily unavailable.' });
   }
 }
 function requireUser(req, res) {
   if (!req.user) {
-    res.status(401).json({ error: 'Sign in with Appwrite to continue.' });
+    res.status(401).json({ error: 'Sign in with Supabase to continue.' });
     return false;
   }
   return true;
@@ -577,8 +578,8 @@ app.post('/functions/v1/verify-payment', optionalAuth, async (req, res) => {
 
 app.post('/functions/v1/get-download-url', optionalAuth, async (req, res) => {
   if (!requireUser(req, res)) return;
-  const apiKey = process.env.APPWRITE_API_KEY;
-  if (!apiKey) return res.status(503).json({ error: 'Appwrite server API key is not configured on the Kora backend.' });
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return res.status(503).json({ error: 'Supabase service-role key is not configured on the Kora backend.' });
   const productId = String(req.body?.product_id || '');
   if (!productId) return res.status(400).json({ error: 'Product ID is required.' });
   try {
@@ -589,32 +590,34 @@ app.post('/functions/v1/get-download-url', optionalAuth, async (req, res) => {
     );
     if (!result.rowCount) return res.status(403).json({ error: 'A verified purchase is required to download this product.' });
     const assetPath = String(result.rows[0].asset_path || '');
-    const prefix = 'appwrite://digital-assets/';
-    const fileId = assetPath.startsWith(prefix) ? assetPath.slice(prefix.length) : '';
-    if (!fileId) return res.status(404).json({ error: 'The private product file is not available.' });
-
-    // AppwriteStorageClient currently places logical storage categories in the physical "avatars" bucket.
-    const bucketId = 'avatars';
-    const tokenResponse = await fetch(
-      endpoint(process.env.APPWRITE_ENDPOINT) + '/storage/buckets/' + bucketId + '/files/' + encodeURIComponent(fileId) + '/tokens',
+    const prefix = 'supabase://digital-assets/';
+    const objectPath = assetPath.startsWith(prefix) ? assetPath.slice(prefix.length) : '';
+    if (!objectPath || objectPath.split('/').some((part) => !part || part === '.' || part === '..')) {
+      return res.status(404).json({ error: 'The private product file is not available.' });
+    }
+    const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
+    const signedResponse = await fetch(
+      endpoint(process.env.SUPABASE_URL) + '/storage/v1/object/sign/digital-assets/' + encodedPath,
       {
         method: 'POST',
         headers: {
-          'X-Appwrite-Project': process.env.APPWRITE_PROJECT_ID,
-          'X-Appwrite-Key': apiKey,
+          apikey: serviceKey,
+          Authorization: 'Bearer ' + serviceKey,
           'Content-Type': 'application/json',
-          'Accept': 'application/json'
+          Accept: 'application/json'
         },
-        body: JSON.stringify({})
+        body: JSON.stringify({ expiresIn: 600 })
       }
     );
-    const token = await tokenResponse.json().catch(() => ({}));
-    if (!tokenResponse.ok || !token.secret) return res.status(502).json({ error: token.message || 'Unable to create a secure Appwrite download token.' });
-    const downloadUrl = endpoint(process.env.APPWRITE_ENDPOINT) +
-      '/storage/buckets/' + bucketId + '/files/' + encodeURIComponent(fileId) +
-      '/download?project=' + encodeURIComponent(process.env.APPWRITE_PROJECT_ID) +
-      '&token=' + encodeURIComponent(token.secret);
-    return res.json({ download_url: downloadUrl, file_name: result.rows[0].asset_file_name || null, access: 'permanent' });
+    const signed = await signedResponse.json().catch(() => ({}));
+    if (!signedResponse.ok || !signed.signedURL) {
+      return res.status(502).json({ error: signed.message || 'Unable to create a secure Supabase download URL.' });
+    }
+    const downloadUrl = signed.signedURL.startsWith('http')
+      ? signed.signedURL
+      : endpoint(process.env.SUPABASE_URL) + '/storage/v1' +
+        (signed.signedURL.startsWith('/') ? signed.signedURL : '/' + signed.signedURL);
+    return res.json({ download_url: downloadUrl, file_name: result.rows[0].asset_file_name || null, access: 'verified_purchase' });
   } catch {
     return res.status(500).json({ error: 'Unable to authorize this download.' });
   }
