@@ -1,9 +1,9 @@
--- Kora Digital Commerce Platform — PostgreSQL schema for Appwrite identities
+-- Kora Digital Commerce Platform — PostgreSQL schema for Supabase Auth identities
 -- Run once in the PostgreSQL database SQL editor.
 
 create extension if not exists "pgcrypto";
 
--- 1. PROFILES (id is the Appwrite user ID)
+-- 1. PROFILES (id is the Supabase Auth user UUID stored as text)
 create table if not exists public.profiles (
   id text primary key,
   email text not null,
