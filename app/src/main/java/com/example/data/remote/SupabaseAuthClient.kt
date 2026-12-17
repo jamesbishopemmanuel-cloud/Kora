@@ -33,9 +33,7 @@ class SupabaseAuthClient {
         check(AppConfig.isSupabaseConfigured) {
             "Supabase is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to GitHub Actions secrets."
         }
-        val url = (AppConfig.supabaseUrl + "/").toHttpUrl().newBuilder()
-            .addPathSegments(path.trimStart('/'))
-            .build()
+        val url = (AppConfig.supabaseUrl.trimEnd('/') + "/" + path.trimStart('/')).toHttpUrl()
         val builder = Request.Builder()
             .url(url)
             .header("apikey", AppConfig.supabasePublishableKey)
@@ -45,6 +43,7 @@ class SupabaseAuthClient {
         when (method) {
             "POST" -> builder.post(requestBody ?: "{}".toRequestBody("application/json; charset=utf-8".toMediaType()))
             "PUT" -> builder.put(requestBody ?: "{}".toRequestBody("application/json; charset=utf-8".toMediaType()))
+            "GET" -> builder.get()
             else -> throw IllegalArgumentException("Unsupported Supabase request.")
         }
         http.newCall(builder.build()).execute().use { response ->
@@ -96,13 +95,10 @@ class SupabaseAuthClient {
         call("PUT", "auth/v1/user", JSONObject().put("data", metadata), accessToken)
 
     fun recoverPassword(email: String) {
-        val url = (AppConfig.supabaseUrl + "/").toHttpUrl().newBuilder()
-            .addPathSegments("auth/v1/recover")
-        if (AppConfig.supabaseRedirectUrl.isNotBlank()) {
-            url.addQueryParameter("redirect_to", AppConfig.supabaseRedirectUrl)
-        }
-        call("POST", url.build().encodedPath.removePrefix("/") +
-            (url.build().encodedQuery?.let { "?$it" } ?: ""), JSONObject().put("email", email))
+        val redirect = AppConfig.supabaseRedirectUrl
+        val path = if (redirect.isBlank()) "auth/v1/recover"
+            else "auth/v1/recover?redirect_to=" + java.net.URLEncoder.encode(redirect, "UTF-8")
+        call("POST", path, JSONObject().put("email", email))
     }
 
     fun resendVerification(email: String) {
