@@ -246,7 +246,7 @@ fun LandingAndExploreScreen(
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.img_hero_banner),
-                                contentDescription = "Kora Creator Commerce Platform overview",
+                                contentDescription = "Kavora Creator Commerce Platform overview",
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(if (isExpandedWidth) 300.dp else 200.dp),
@@ -430,7 +430,7 @@ fun LandingAndExploreScreen(
                     Triple(Icons.Filled.School, "Courses & Certificates", "Modular video lessons, student progress tracking, and verifiable completion certificates."),
                     Triple(Icons.Filled.Campaign, "Built-In Affiliate Engine", "Custom commission rates, referral links, click tracking, and admin-verified payouts."),
                     Triple(Icons.Filled.LocalOffer, "Coupons & Cart Recovery", "Percentage/fixed promo codes, upsells, cross-selling, and abandoned cart reminders."),
-                    Triple(Icons.Filled.Storefront, "Custom Storefront URL", "Every creator automatically gets kora.app/store/username with search, categories, and reviews."),
+                    Triple(Icons.Filled.Storefront, "Custom Storefront URL", "Every creator gets a shareable Kavora storefront with search, categories, and reviews."),
                 )
                 features.chunked(if (isExpandedWidth) 2 else 1).forEach { row ->
                     Row(
@@ -463,7 +463,7 @@ fun LandingAndExploreScreen(
                     tier = "Starter",
                     price = "Free",
                     fee = "4% + gateway fee per verified sale",
-                    perks = listOf("Unlimited digital products & ebooks", "Automatic kora.app/store/username", "Paystack NGN & global multi-currency"),
+                    perks = listOf("Unlimited digital products & ebooks", "Shareable Kavora storefront", "Paystack NGN & global multi-currency"),
                     highlighted = false,
                     onSelect = { onOpenAuth(AuthMode.SIGNUP) },
                 )
@@ -482,7 +482,7 @@ fun LandingAndExploreScreen(
         item {
             val faqs = listOf(
                 "How do Nigerian & international buyers pay?" to "Checkout initializes a real Paystack transaction supporting Nigerian Cards, Bank Transfer, USSD, and international Visa/Mastercard in NGN, USD, GBP, GHS, KES, and EUR.",
-                "How are private digital files protected?" to "Ebooks, audio, and templates live in private Supabase Storage. The Kora backend issues a signed download URL only after verifying a paid order.",
+                "How are private digital files protected?" to "Ebooks, audio, and templates live in private Supabase Storage. The Kavora backend issues a signed download URL only after verifying a paid order.",
                 "How does the affiliate program work?" to "Creators enable affiliate commissions per product (e.g. 15–30%). Approved affiliates share referral links (?ref=CODE) and earn verified commissions when orders clear.",
                 "Can I run both video courses and memberships?" to "Yes. Create structured modules and lessons with student progress tracking, automatic enrollment upon purchase, recurring memberships, and completion certificates.",
             )
@@ -540,7 +540,7 @@ fun LandingAndExploreScreen(
                     modifier = Modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Kora Commerce", style = MaterialTheme.typography.titleLarge, color = KoraWhite)
+                    Text("Kavora Commerce", style = MaterialTheme.typography.titleLarge, color = KoraWhite)
                     Text(
                         "Empowering digital creators, educators, and communities worldwide.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -565,7 +565,7 @@ fun LandingAndExploreScreen(
                         }
                     }
                     Text(
-                        "© 2026 Kora Digital Commerce Platform",
+                        "© 2026 Kavora Digital Commerce Platform",
                         style = MaterialTheme.typography.labelSmall,
                         color = KoraWhite.copy(alpha = 0.55f),
                     )
