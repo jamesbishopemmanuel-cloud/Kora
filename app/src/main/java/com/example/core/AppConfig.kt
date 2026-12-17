@@ -11,16 +11,17 @@ object AppConfig {
     val isBackendConfigured: Boolean
         get() = koraApiUrl.startsWith("https://") && !koraApiUrl.contains("YOUR_")
 
-    val appwriteEndpoint: String
-        get() = BuildConfig.APPWRITE_ENDPOINT.trim().trimEnd('/')
-    val appwriteProjectId: String
-        get() = BuildConfig.APPWRITE_PROJECT_ID.trim()
-    val appwriteRecoveryUrl: String
-        get() = BuildConfig.APPWRITE_RECOVERY_URL.trim()
-    val appwriteVerificationUrl: String
-        get() = BuildConfig.APPWRITE_VERIFICATION_URL.trim()
-    val isAppwriteConfigured: Boolean
-        get() = appwriteEndpoint.startsWith("https://") && appwriteProjectId.isNotBlank() && !appwriteProjectId.startsWith("YOUR_")
+    val supabaseUrl: String
+        get() = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+    val supabasePublishableKey: String
+        get() = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
+    val supabaseRedirectUrl: String
+        get() = BuildConfig.SUPABASE_REDIRECT_URL.trim()
+    val isSupabaseConfigured: Boolean
+        get() = supabaseUrl.startsWith("https://") &&
+            supabasePublishableKey.isNotBlank() &&
+            !supabaseUrl.contains("YOUR_") &&
+            !supabasePublishableKey.contains("YOUR_")
 
     val flutterwavePublicKey: String
         get() = BuildConfig.FLUTTERWAVE_PUBLIC_KEY.trim()
