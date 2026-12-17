@@ -31,12 +31,12 @@ class SupabaseAuthClient {
         accessToken: String? = null,
     ): JSONObject {
         check(AppConfig.isSupabaseConfigured) {
-            "Supabase is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to GitHub Actions secrets."
+            "Supabase is not configured. Add SUPABASE_URL and either SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY to GitHub Actions secrets."
         }
         val url = (AppConfig.supabaseUrl.trimEnd('/') + "/" + path.trimStart('/')).toHttpUrl()
         val builder = Request.Builder()
             .url(url)
-            .header("apikey", AppConfig.supabasePublishableKey)
+            .header("apikey", AppConfig.supabaseApiKey)
             .header("Accept", "application/json")
         if (!accessToken.isNullOrBlank()) builder.header("Authorization", "Bearer $accessToken")
         val requestBody = body?.toString()?.toRequestBody("application/json; charset=utf-8".toMediaType())
