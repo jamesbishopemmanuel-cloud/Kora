@@ -1,6 +1,6 @@
-# Kora API
+# Kavora API
 
-The Kora Android app uses Supabase Auth for identity, Supabase Storage for files, and a PostgreSQL database for marketplace data. This Node.js API connects to the PostgreSQL database, validates Supabase access tokens, and creates short-lived signed download URLs after checking paid orders.
+The Kavora Android app uses Supabase Auth for identity, Supabase Storage for files, and a PostgreSQL database for marketplace data. This Node.js API connects to the PostgreSQL database, validates Supabase access tokens, and creates short-lived signed download URLs after checking paid orders.
 
 ## Deploy
 
@@ -20,7 +20,7 @@ Never put `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `FLUTTERWAVE_SECRET_KE
 
 ## PostgreSQL setup
 
-Run `postgres/schema.sql` once in the Supabase SQL Editor. Kora stores the Supabase Auth UUID as the profile ID and uses its API to enforce marketplace ownership and access rules. Keep the Kora API deployed and do not expose the database connection string to Android clients.
+Run `postgres/schema.sql` once in the Supabase SQL Editor. Kavora stores the Supabase Auth UUID as the profile ID and uses its API to enforce marketplace ownership and access rules. Keep the Kavora API deployed and do not expose the database connection string to Android clients.
 
 ## Supabase Auth and Storage
 
@@ -32,10 +32,10 @@ Run the bucket and Storage policy SQL in `SUPABASE_SETUP.md`. The `avatars` and 
 
 Add these GitHub Actions repository secrets for the APK workflow:
 
-- `KORA_API_URL`: deployed Kora API HTTPS base URL, without a trailing slash.
+- `KORA_API_URL`: deployed Kavora API HTTPS base URL, without a trailing slash.
 - `SUPABASE_URL`: Supabase project URL.
 - `SUPABASE_PUBLISHABLE_KEY`: Supabase publishable key.
 - `SUPABASE_REDIRECT_URL`: optional redirect URL allowlisted in Supabase Auth for password recovery.
 - `FLUTTERWAVE_PUBLIC_KEY`: public Flutterwave key.
 
-The backend host also needs the server-only variables listed above. Android sessions use Supabase access and refresh tokens; the Kora API validates the access token with Supabase Auth before serving protected data.
+The backend host also needs the server-only variables listed above. Android sessions use Supabase access and refresh tokens; the Kavora API validates the access token with Supabase Auth before serving protected data.
