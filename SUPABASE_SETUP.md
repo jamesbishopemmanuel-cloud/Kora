@@ -1,4 +1,4 @@
-# Supabase setup for Kora
+# Supabase setup for Kavora
 
 ## 1. Configure Auth
 
@@ -6,7 +6,7 @@ In Supabase Dashboard → Authentication → Providers, enable Email. Set the em
 
 If using password recovery, add the exact value of `SUPABASE_REDIRECT_URL` to Authentication → URL Configuration → Redirect URLs. The Android build workflow passes this value to the app.
 
-## 2. Create Kora Storage buckets and policies
+## 2. Create Kavora Storage buckets and policies
 
 Run this SQL in Supabase SQL Editor. It creates public avatar and cover buckets and a private digital-assets bucket. Each authenticated user can upload, update, and delete only objects inside a folder named with their own Supabase Auth user ID.
 
@@ -56,31 +56,37 @@ using (
 );
 ```
 
-Public buckets allow public object URLs for avatars and product covers. The `digital-assets` bucket stays private. Kora's backend checks that an order is paid before generating a signed URL that expires after ten minutes.
+Public buckets allow public object URLs for avatars and product covers. The `digital-assets` bucket stays private. Kavora's backend checks that an order is paid before generating a signed URL that expires after ten minutes.
 
 ## 3. Configure the database
 
-Run `postgres/schema.sql` in the Supabase SQL Editor. Kora's Node API uses the Supabase PostgreSQL connection string through its private `DATABASE_URL` environment variable.
+Run `postgres/schema.sql` in the Supabase SQL Editor. The Kavora Node API uses the Supabase PostgreSQL connection string through its private `DATABASE_URL` environment variable.
 
 ## 4. Android GitHub Actions secrets
 
-Add:
+Add these repository secrets:
 
 - `SUPABASE_URL` — Project URL, for example `https://project-ref.supabase.co`.
 - `SUPABASE_PUBLISHABLE_KEY` — Publishable key from the Supabase API keys page.
-- `SUPABASE_REDIRECT_URL` — Optional password recovery redirect URL, allowlisted in Supabase Auth.
-- `KORA_API_URL` — HTTPS URL of the deployed Kora API.
+- `SUPABASE_REDIRECT_URL` — Optional password recovery redirect URL.
+- `KORA_API_URL` — **Required.** HTTPS base URL of the deployed Kavora Node API, without a trailing slash. Do not put the Supabase project URL here.
 - `FLUTTERWAVE_PUBLIC_KEY` — Public Flutterwave key.
 
-## 5. Kora API host environment
+The app calls the Kavora Node API for marketplace records, checkout, payment verification, and protected downloads. If `KORA_API_URL` is empty, the app previously tried to contact the placeholder host `unconfigured.kora.invalid`, causing the “Unable to resolve host” error. The Android workflow now stops with a clear configuration error instead of producing an APK that cannot reach its API.
 
-Set these on the server hosting Kora's Node API, not in the Android app:
+## 5. Kavora API host environment
+
+Deploy the `backend` directory as a Node.js 20+ service. Set the service start command to `npm start` and health-check path to `/health`.
+
+Set these variables on the backend host, not in the Android app:
 
 - `DATABASE_URL` — Supabase PostgreSQL connection string.
-- `PGSSL=true` — Enable TLS for the database connection if required by the selected Supabase connection string.
+- `PGSSL=true` — Enable TLS if required by the selected connection string.
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` — Server-only key. Never add it to GitHub Android build secrets or the APK.
+- `SUPABASE_SERVICE_ROLE_KEY` — Server-only key. Never add it to Android build secrets or the APK.
 - `FLUTTERWAVE_SECRET_KEY` — Server-only Flutterwave secret.
 
-After configuring both the Android build secrets and the API host variables, trigger the Android APK workflow.
+After the API service is deployed and its `/health` endpoint reports a connected database, copy its HTTPS service URL into the GitHub Actions `KORA_API_URL` secret, then run the Android APK workflow.
+
+Never put `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `FLUTTERWAVE_SECRET_KEY` in the Android app, BuildConfig, or GitHub Android build secrets.
