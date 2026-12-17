@@ -1,6 +1,6 @@
 {
-  "name": "Kora",
-  "description": "Digital creator commerce platform for ebooks, courses, memberships, tickets, affiliates, and verified payouts.",
+  "name": "Kavora",
+  "description": "Digital products marketplace for ebooks, courses, memberships, tickets, affiliates, and verified payouts.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
