@@ -69,7 +69,6 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME}" != "pull_request" ]]; then
-            [[ "$KORA_API_URL" =~ ^https://[^/[:space:]]+/?$ ]] || { echo "ERROR: KORA_API_URL is required. Set it to your deployed Kavora Node API HTTPS base URL (not the Supabase URL)." >&2; exit 1; }
             [[ "$SUPABASE_URL" =~ ^https://[^/[:space:]]+/?$ ]] || { echo "ERROR: SUPABASE_URL must be the HTTPS URL of your Supabase project." >&2; exit 1; }
             [[ -n "${SUPABASE_PUBLISHABLE_KEY//[[:space:]]/}" || -n "${SUPABASE_ANON_KEY//[[:space:]]/}" ]] || { echo "ERROR: Set SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY." >&2; exit 1; }
           fi
