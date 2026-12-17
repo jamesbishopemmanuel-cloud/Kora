@@ -1,4 +1,4 @@
-name: Build Kora Android APK
+name: Build Kavora Android APK
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kora-android-${{ github.ref }}
+  group: kavora-android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,7 +23,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Check Kora backend JavaScript syntax
+      - name: Check Kavora backend JavaScript syntax
         run: node --check backend/src/server.js
 
       - name: Set up Java 17
@@ -57,7 +57,7 @@ jobs:
           fi
           test -s debug.keystore
 
-      - name: Configure Supabase (Kora API optional)
+      - name: Configure Supabase (Kavora API optional)
         env:
           KORA_API_URL: ${{ secrets.KORA_API_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -96,7 +96,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Kora-debug-APK
+          name: Kavora-debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
