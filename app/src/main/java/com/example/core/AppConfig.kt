@@ -5,11 +5,12 @@ import java.text.NumberFormat
 import java.util.Locale
 
 object AppConfig {
+    // Use an explicitly configured API URL when provided; otherwise use the Supabase project URL for PostgREST and Edge Functions.
     val koraApiUrl: String
-        get() = BuildConfig.KORA_API_URL.trim().trimEnd('/')
+        get() = BuildConfig.KORA_API_URL.trim().trimEnd('/').ifBlank { supabaseUrl }
 
     val isBackendConfigured: Boolean
-        get() = koraApiUrl.startsWith("https://") && !koraApiUrl.contains("YOUR_")
+        get() = koraApiUrl.startsWith("https://") && !koraApiUrl.contains("YOUR_") && isSupabaseConfigured
 
     val supabaseUrl: String
         get() = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
