@@ -30,7 +30,7 @@ class KoraRepository(
         if (!AppConfig.isBackendConfigured) {
             return@withContext Result.failure(
                 IllegalStateException(
-                    "Kora PostgreSQL API is not configured. Add the KORA_API_URL GitHub Actions secret and rebuild Kora."
+                    "Supabase API is not configured. Check SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY, then rebuild Kavora."
                 )
             )
         }
@@ -63,7 +63,7 @@ class KoraRepository(
 
     suspend fun signUp(email: String, password: String, fullName: String, username: String, role: String, storeName: String?): Result<UserProfile?> = withContext(Dispatchers.IO) {
         runCatching {
-            check(AppConfig.isSupabaseConfigured) { "Supabase is not configured. Check SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY." }
+            check(AppConfig.isSupabaseConfigured) { "Supabase is not configured. Check SUPABASE_URL and either SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY." }
             val cleanEmail = email.trim().lowercase()
             val handle = username.trim().lowercase().replace(Regex("[^a-z0-9_-]"), "")
             require(handle.length >= 3) { "Choose a username with at least 3 characters." }
@@ -86,7 +86,7 @@ class KoraRepository(
 
     suspend fun signIn(email: String, password: String): Result<UserProfile> = withContext(Dispatchers.IO) {
         runCatching {
-            check(AppConfig.isSupabaseConfigured) { "Supabase is not configured. Check SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY." }
+            check(AppConfig.isSupabaseConfigured) { "Supabase is not configured. Check SUPABASE_URL and either SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY." }
             val cleanEmail = email.trim().lowercase()
             val session = supabaseAuth.signIn(cleanEmail, password)
             sessionStorage.saveSession(session.accessToken, session.refreshToken, session.userId, cleanEmail, "supabase")
@@ -146,14 +146,14 @@ class KoraRepository(
 
     suspend fun recoverPassword(email: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            check(AppConfig.isSupabaseConfigured) { "Supabase is not configured. Check SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY." }
+            check(AppConfig.isSupabaseConfigured) { "Supabase is not configured. Check SUPABASE_URL and either SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY." }
             supabaseAuth.recoverPassword(email.trim())
         }
     }
 
     suspend fun resendVerification(email: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            check(AppConfig.isSupabaseConfigured) { "Supabase is not configured. Check SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY." }
+            check(AppConfig.isSupabaseConfigured) { "Supabase is not configured. Check SUPABASE_URL and either SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY." }
             supabaseAuth.resendVerification(email.trim())
         }
     }
@@ -233,7 +233,7 @@ class KoraRepository(
         objectPath: String,
         mimeType: String,
     ): Result<String> = safeCall {
-        check(AppConfig.isSupabaseConfigured) { "Supabase Storage is not configured. Check SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY." }
+        check(AppConfig.isSupabaseConfigured) { "Supabase Storage is not configured. Check SUPABASE_URL and either SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY." }
         val active = sessionStorage.current()
         if (!active.isLoggedIn || active.authProvider != "supabase" ||
             active.userId.isNullOrBlank() || active.accessToken.isNullOrBlank()
