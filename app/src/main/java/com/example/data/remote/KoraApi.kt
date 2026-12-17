@@ -297,20 +297,19 @@ interface KoraFunctionsApi {
 
 class KoraApiClientProvider(
     private val sessionStorage: SessionStorage,
-    private val appwriteAuth: AppwriteAuthClient,
+    private val supabaseAuth: SupabaseAuthClient,
 ) {
     private val moshi: Moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
         .build()
 
-    private val appwriteJwtInterceptor = Interceptor { chain ->
+    private val supabaseAuthInterceptor = Interceptor { chain ->
         val original = chain.request()
         val session = runBlocking { sessionStorage.current() }
         val builder = original.newBuilder().removeHeader("Authorization")
 
-        if (session.authProvider == "appwrite" && !session.accessToken.isNullOrBlank()) {
-            val jwt = appwriteAuth.createJWT(session.accessToken)
-            builder.header("Authorization", "Bearer $jwt")
+        if (session.authProvider == "supabase" && !session.accessToken.isNullOrBlank()) {
+            builder.header("Authorization", "Bearer ${session.accessToken}")
         }
 
         chain.proceed(builder.build())
@@ -321,7 +320,7 @@ class KoraApiClientProvider(
     }
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
-        .addInterceptor(appwriteJwtInterceptor)
+        .addInterceptor(supabaseAuthInterceptor)
         .addInterceptor(logging)
         .connectTimeout(25, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
