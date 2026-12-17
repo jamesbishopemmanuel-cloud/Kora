@@ -75,7 +75,7 @@ fun AffiliateScreen(
                 var account by remember { mutableStateOf("") }
                 Surface(color = KoraWhite, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, KoraOutline)) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Join the Kora Affiliate Program", style = MaterialTheme.typography.titleLarge, color = KoraInk)
+                        Text("Join the Kavora Affiliate Program", style = MaterialTheme.typography.titleLarge, color = KoraInk)
                         Text("Promote creator products and earn up to 50% verified commissions on every sale.", style = MaterialTheme.typography.bodyMedium, color = KoraMutedInk)
                         OutlinedTextField(value = desiredCode, onValueChange = { desiredCode = it.uppercase() }, label = { Text("Referral Code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = bank, onValueChange = { bank = it }, label = { Text("Payout Bank Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -244,7 +244,7 @@ fun AccountAndAdminScreen(
             item {
                 EmptyStateView(
                     title = "Not signed in",
-                    description = "Sign in or create a free Kora account to manage your storefront, purchases, and payouts.",
+                    description = "Sign in or create a free Kavora account to manage your storefront, purchases, and payouts.",
                     actionLabel = "Login / Sign Up",
                     onAction = onOpenAuth,
                 )
@@ -340,7 +340,7 @@ fun AccountAndAdminScreen(
             }
 
             item {
-                Text("MY KORA", style = MaterialTheme.typography.labelLarge, color = KoraMutedInk)
+                Text("MY KAVORA", style = MaterialTheme.typography.labelLarge, color = KoraMutedInk)
             }
             item {
                 AccountActionRow(
@@ -672,7 +672,7 @@ fun AccountAndAdminScreen(
         AlertDialog(
             onDismissRequest = { showPasswordResetDialog = false },
             title = { Text("Reset your password?") },
-            text = { Text("Kora will request a secure password-reset email for ${profile.email}.") },
+            text = { Text("Kavora will request a secure password-reset email for ${profile.email}.") },
             confirmButton = {
                 TextButton(onClick = {
                     showPasswordResetDialog = false
@@ -688,7 +688,7 @@ fun AccountAndAdminScreen(
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            title = { Text("Sign out of Kora?") },
+            title = { Text("Sign out of Kavora?") },
             text = { Text("You can sign in again at any time.") },
             confirmButton = {
                 TextButton(onClick = {
