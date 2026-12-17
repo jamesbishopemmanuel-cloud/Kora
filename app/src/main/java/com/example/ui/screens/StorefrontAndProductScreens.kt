@@ -77,7 +77,7 @@ fun StorefrontScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                     Text(
-                        text = "kora.app/store/$username",
+                        text = "Kavora • Storefront /$username",
                         style = MaterialTheme.typography.labelSmall,
                         color = KoraPurplePrimary,
                     )
@@ -152,7 +152,7 @@ fun StorefrontScreen(
                                 }
                             }
                             Text(
-                                text = creator.storeDescription ?: "Digital products, templates, and courses on Kora.",
+                                text = creator.storeDescription ?: "Digital products, templates, and courses on Kavora.",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = KoraMutedInk,
                             )
@@ -256,7 +256,7 @@ fun ProductDetailScreen(
                             }
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "Check out ${product.title} on Kora: $shareLink")
+                                putExtra(Intent.EXTRA_TEXT, "Check out ${product.title} on Kavora: $shareLink")
                             }
                             context.startActivity(Intent.createChooser(intent, "Share Product"))
                         },
