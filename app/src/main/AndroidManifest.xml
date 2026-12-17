@@ -37,6 +37,15 @@
                 <data
                     android:scheme="kora"
                     android:host="product" />
+                <data
+                    android:scheme="kavora"
+                    android:host="store" />
+                <data
+                    android:scheme="kavora"
+                    android:host="pay" />
+                <data
+                    android:scheme="kavora"
+                    android:host="product" />
             </intent-filter>
         </activity>
     </application>
