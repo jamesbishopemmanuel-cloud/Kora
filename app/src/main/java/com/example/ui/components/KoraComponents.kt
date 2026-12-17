@@ -140,7 +140,7 @@ fun ConfigNoticeCard(
                     color = KoraPurpleDark,
                 )
                 Text(
-                    text = "Set KORA_API_URL, APPWRITE_ENDPOINT, and APPWRITE_PROJECT_ID in GitHub Actions secrets, then deploy the Kora API and run postgres/schema.sql in your PostgreSQL database.",
+                    text = "Set KORA_API_URL, SUPABASE_URL, and SUPABASE_PUBLISHABLE_KEY in GitHub Actions secrets, then deploy the Kora API and run postgres/schema.sql in your PostgreSQL database.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = KoraMutedInk,
                 )
