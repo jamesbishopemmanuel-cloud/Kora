@@ -112,7 +112,7 @@ fun KoraAppRoot(viewModel: KoraViewModel) {
                 ModalDrawerSheet(modifier = Modifier.width(260.dp)) {
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "Kora Workspace",
+                        "Kavora Workspace",
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                     )
