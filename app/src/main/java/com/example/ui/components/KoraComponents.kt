@@ -50,7 +50,7 @@ fun KoraBrandLogo(
     ) {
         Image(
             painter = painterResource(id = R.drawable.kora_logo),
-            contentDescription = "Kora logo",
+            contentDescription = "Kavora logo",
             modifier = Modifier
                 .size(if (compact) 40.dp else 48.dp)
                 .clip(RoundedCornerShape(10.dp)),
@@ -58,7 +58,7 @@ fun KoraBrandLogo(
         )
         Column {
             Text(
-                text = "Kora",
+                text = "Kavora",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                 color = KoraInk,
             )
@@ -140,7 +140,7 @@ fun ConfigNoticeCard(
                     color = KoraPurpleDark,
                 )
                 Text(
-                    text = "Set KORA_API_URL, SUPABASE_URL, and SUPABASE_PUBLISHABLE_KEY in GitHub Actions secrets, then deploy the Kora API and run postgres/schema.sql in your PostgreSQL database.",
+                    text = "Set KORA_API_URL, SUPABASE_URL, and SUPABASE_PUBLISHABLE_KEY in GitHub Actions secrets, then deploy the Kavora API and run postgres/schema.sql in your PostgreSQL database.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = KoraMutedInk,
                 )
