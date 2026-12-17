@@ -57,27 +57,25 @@ jobs:
           fi
           test -s debug.keystore
 
-      - name: Configure Appwrite (Kora API optional)
+      - name: Configure Supabase (Kora API optional)
         env:
           KORA_API_URL: ${{ secrets.KORA_API_URL }}
-          APPWRITE_ENDPOINT: ${{ secrets.APPWRITE_ENDPOINT }}
-          APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID }}
-          APPWRITE_RECOVERY_URL: ${{ secrets.APPWRITE_RECOVERY_URL }}
-          APPWRITE_VERIFICATION_URL: ${{ secrets.APPWRITE_VERIFICATION_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_REDIRECT_URL: ${{ secrets.SUPABASE_REDIRECT_URL }}
           FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME}" != "pull_request" ]]; then
-            [[ "$APPWRITE_ENDPOINT" =~ ^https://[^/[:space:]]+/v1/?$ ]] || { echo "ERROR: APPWRITE_ENDPOINT must be an HTTPS Appwrite endpoint ending in /v1." >&2; exit 1; }
-            [[ -n "${APPWRITE_PROJECT_ID//[[:space:]]/}" ]] || { echo "ERROR: APPWRITE_PROJECT_ID is missing." >&2; exit 1; }
+            [[ "$SUPABASE_URL" =~ ^https://[^/[:space:]]+/?$ ]] || { echo "ERROR: SUPABASE_URL must be the HTTPS URL of your Supabase project." >&2; exit 1; }
+            [[ -n "${SUPABASE_PUBLISHABLE_KEY//[[:space:]]/}" ]] || { echo "ERROR: SUPABASE_PUBLISHABLE_KEY is missing." >&2; exit 1; }
           fi
           {
             printf 'KORA_API_URL=%s\n' "${KORA_API_URL:-}"
-            printf 'APPWRITE_ENDPOINT=%s\n' "${APPWRITE_ENDPOINT:-}"
-            printf 'APPWRITE_PROJECT_ID=%s\n' "${APPWRITE_PROJECT_ID:-}"
-            printf 'APPWRITE_RECOVERY_URL=%s\n' "${APPWRITE_RECOVERY_URL:-}"
-            printf 'APPWRITE_VERIFICATION_URL=%s\n' "${APPWRITE_VERIFICATION_URL:-}"
+            printf 'SUPABASE_URL=%s\n' "${SUPABASE_URL:-}"
+            printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "${SUPABASE_PUBLISHABLE_KEY:-}"
+            printf 'SUPABASE_REDIRECT_URL=%s\n' "${SUPABASE_REDIRECT_URL:-}"
             printf 'FLUTTERWAVE_PUBLIC_KEY=%s\n' "${FLUTTERWAVE_PUBLIC_KEY:-}"
           } > .env
           chmod 600 .env
