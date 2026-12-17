@@ -50,7 +50,7 @@ fun AuthScreen(
     var localError by remember { mutableStateOf<String?>(null) }
 
     val validEmail = email.trim().let { it.contains("@") && it.substringAfter("@").contains(".") }
-    val canSubmit = !uiState.isBusy && uiState.isAppwriteConfigured &&
+    val canSubmit = !uiState.isBusy && uiState.isSupabaseConfigured &&
         validEmail && (mode == AuthMode.FORGOT_PASSWORD || password.length >= 6) &&
         (mode != AuthMode.SIGNUP || (fullName.trim().length >= 2 && username.trim().length >= 3))
 
@@ -187,9 +187,9 @@ fun AuthScreen(
                     }
                 }
 
-                if (!uiState.isAppwriteConfigured) {
+                if (!uiState.isSupabaseConfigured) {
                     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        Text("Appwrite is not configured. Add APPWRITE_ENDPOINT and APPWRITE_PROJECT_ID to GitHub Actions secrets, then rebuild Kora.", modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
+                        Text("Supabase is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to GitHub Actions secrets, then rebuild Kora.", modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
@@ -247,7 +247,7 @@ fun AuthScreen(
                 ) {
                     Icon(Icons.Default.Shield, contentDescription = null, tint = KoraMutedInk, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Your account is secured with Appwrite authentication.", style = MaterialTheme.typography.labelSmall, color = KoraMutedInk)
+                    Text("Your account is secured with Supabase authentication.", style = MaterialTheme.typography.labelSmall, color = KoraMutedInk)
                 }
             }
         }
