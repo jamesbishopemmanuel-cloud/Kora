@@ -36,10 +36,9 @@ android {
         .replace("\r", "\\r") + "\""
 
     buildConfigField("String", "KORA_API_URL", javaStringLiteral(envValue("KORA_API_URL")))
-    buildConfigField("String", "APPWRITE_ENDPOINT", javaStringLiteral(envValue("APPWRITE_ENDPOINT")))
-    buildConfigField("String", "APPWRITE_PROJECT_ID", javaStringLiteral(envValue("APPWRITE_PROJECT_ID")))
-    buildConfigField("String", "APPWRITE_RECOVERY_URL", javaStringLiteral(envValue("APPWRITE_RECOVERY_URL")))
-    buildConfigField("String", "APPWRITE_VERIFICATION_URL", javaStringLiteral(envValue("APPWRITE_VERIFICATION_URL")))
+    buildConfigField("String", "SUPABASE_URL", javaStringLiteral(envValue("SUPABASE_URL")))
+    buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", javaStringLiteral(envValue("SUPABASE_PUBLISHABLE_KEY")))
+    buildConfigField("String", "SUPABASE_REDIRECT_URL", javaStringLiteral(envValue("SUPABASE_REDIRECT_URL")))
     buildConfigField("String", "FLUTTERWAVE_PUBLIC_KEY", javaStringLiteral(envValue("FLUTTERWAVE_PUBLIC_KEY")))
   }
 
