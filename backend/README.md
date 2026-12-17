@@ -1,6 +1,6 @@
 # Kora API
 
-This Node.js API connects the Kora Android app to PostgreSQL while using Appwrite for identity and file storage.
+The Kora Android app uses Supabase Auth for identity, Supabase Storage for files, and a PostgreSQL database for marketplace data. This Node.js API connects to the PostgreSQL database, validates Supabase access tokens, and creates short-lived signed download URLs after checking paid orders.
 
 ## Deploy
 
@@ -8,24 +8,34 @@ Use Node.js 20 or newer. Set the service start command to `npm start` and the he
 
 Configure these environment variables on the backend host:
 
-- `DATABASE_URL`: PostgreSQL connection string.
+- `DATABASE_URL`: Supabase PostgreSQL connection string from Project Settings → Database. Use the pooler connection string if required by your host.
 - `PGSSL=true` when your PostgreSQL provider requires TLS.
-- `APPWRITE_ENDPOINT`: Appwrite endpoint ending in `/v1`.
-- `APPWRITE_PROJECT_ID`: Kora Appwrite project ID.
-- `APPWRITE_API_KEY`: server-only Appwrite API key with permission to create Storage file tokens.
+- `SUPABASE_URL`: Supabase project URL.
+- `SUPABASE_PUBLISHABLE_KEY`: Supabase publishable key used to validate access tokens through Auth.
+- `SUPABASE_SERVICE_ROLE_KEY`: server-only service-role key used only to create signed URLs for paid digital downloads.
 - `FLUTTERWAVE_SECRET_KEY`: server-only Flutterwave secret key.
 - `PORT`: supplied automatically by most hosting providers.
 
-Never put `DATABASE_URL`, `APPWRITE_API_KEY`, or `FLUTTERWAVE_SECRET_KEY` in the Android app or BuildConfig.
+Never put `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `FLUTTERWAVE_SECRET_KEY` in the Android app, BuildConfig, or GitHub Android build secrets. The Android app only needs `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
 
 ## PostgreSQL setup
 
-Create a PostgreSQL database and run `postgres/schema.sql` once in its SQL editor. The schema uses Appwrite user IDs as text keys and has no Supabase auth or RLS dependencies.
+Run `postgres/schema.sql` once in the Supabase SQL Editor. Kora stores the Supabase Auth UUID as the profile ID and uses its API to enforce marketplace ownership and access rules. Keep the Kora API deployed and do not expose the database connection string to Android clients.
+
+## Supabase Auth and Storage
+
+Enable Email provider in Supabase Authentication. Choose whether email confirmation is required. If enabled, users must confirm their email before signing in.
+
+Run the bucket and Storage policy SQL in `SUPABASE_SETUP.md`. The `avatars` and `product-covers` buckets are public-read; `digital-assets` is private. Upload policies restrict each signed-in user to objects inside their own user-ID folder. Paid downloads are delivered through short-lived signed URLs created by this backend after verifying a paid order.
 
 ## Android configuration
 
-Set the GitHub Actions secret `KORA_API_URL` to the deployed API HTTPS base URL, without a trailing slash. Keep `APPWRITE_ENDPOINT` and `APPWRITE_PROJECT_ID` as Android build secrets. The Android app generates a short-lived Appwrite JWT for API calls; the backend validates it against Appwrite before reading or writing data.
+Add these GitHub Actions repository secrets for the APK workflow:
 
-## Storage
+- `KORA_API_URL`: deployed Kora API HTTPS base URL, without a trailing slash.
+- `SUPABASE_URL`: Supabase project URL.
+- `SUPABASE_PUBLISHABLE_KEY`: Supabase publishable key.
+- `SUPABASE_REDIRECT_URL`: optional redirect URL allowlisted in Supabase Auth for password recovery.
+- `FLUTTERWAVE_PUBLIC_KEY`: public Flutterwave key.
 
-Kora uploads through the user's Appwrite session. Private product downloads are authorized by a paid PostgreSQL order, then the backend creates an Appwrite file token using its server-only API key.
+The backend host also needs the server-only variables listed above. Android sessions use Supabase access and refresh tokens; the Kora API validates the access token with Supabase Auth before serving protected data.
