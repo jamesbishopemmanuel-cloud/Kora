@@ -57,7 +57,7 @@ jobs:
           fi
           test -s debug.keystore
 
-      - name: Configure Kavora backend and Supabase
+      - name: Require Supabase GitHub Actions secrets
         env:
           KORA_API_URL: ${{ secrets.KORA_API_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -68,21 +68,56 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_EVENT_NAME}" != "pull_request" ]]; then
-            [[ "$SUPABASE_URL" =~ ^https://[^/[:space:]]+/?$ ]] || { echo "ERROR: SUPABASE_URL must be the HTTPS URL of your Supabase project." >&2; exit 1; }
-            [[ -n "${SUPABASE_PUBLISHABLE_KEY//[[:space:]]/}" || -n "${SUPABASE_ANON_KEY//[[:space:]]/}" ]] || { echo "ERROR: Set SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY." >&2; exit 1; }
+
+          # This is deliberately strict: every build event must have valid
+          # Supabase secrets. Missing secrets (including fork PR secrets)
+          # must stop the workflow rather than produce a broken APK.
+          [[ "${SUPABASE_URL:-}" =~ ^https://[A-Za-z0-9.-]+\.supabase\.co/?$ ]] || {
+            echo "::error::SUPABASE_URL is missing or invalid. Add the HTTPS project URL to GitHub Actions secrets."
+            exit 1
+          }
+
+          if [[ -n "${SUPABASE_PUBLISHABLE_KEY//[[:space:]]/}" ]]; then
+            SUPABASE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+            [[ "$SUPABASE_KEY" == sb_publishable_* ]] || {
+              echo "::error::SUPABASE_PUBLISHABLE_KEY must be a Supabase publishable key (sb_publishable_...)."
+              exit 1
+            }
+          elif [[ -n "${SUPABASE_ANON_KEY//[[:space:]]/}" ]]; then
+            SUPABASE_KEY="$SUPABASE_ANON_KEY"
+            [[ "$SUPABASE_KEY" == eyJ* ]] || {
+              echo "::error::SUPABASE_ANON_KEY must be the legacy Supabase anon JWT."
+              exit 1
+            }
+          else
+            echo "::error::Missing Supabase API key. Set SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY in GitHub Actions secrets."
+            exit 1
           fi
+
+          [[ "$SUPABASE_KEY" != *"YOUR_"* ]] || {
+            echo "::error::Supabase API key is still a placeholder."
+            exit 1
+          }
+
           {
             printf 'KORA_API_URL=%s\n' "${KORA_API_URL:-$SUPABASE_URL}"
-            printf 'SUPABASE_URL=%s\n' "${SUPABASE_URL:-}"
+            printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
             printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "${SUPABASE_PUBLISHABLE_KEY:-}"
             printf 'SUPABASE_ANON_KEY=%s\n' "${SUPABASE_ANON_KEY:-}"
             printf 'SUPABASE_REDIRECT_URL=%s\n' "${SUPABASE_REDIRECT_URL:-}"
             printf 'FLUTTERWAVE_PUBLIC_KEY=%s\n' "${FLUTTERWAVE_PUBLIC_KEY:-}"
           } > .env
           chmod 600 .env
-          test -s .env
 
+          # Confirm the exact Supabase values made it into the build input.
+          grep -Fqx "SUPABASE_URL=$SUPABASE_URL" .env
+          if [[ -n "${SUPABASE_PUBLISHABLE_KEY//[[:space:]]/}" ]]; then
+            grep -Fqx "SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" .env
+          else
+            grep -Fqx "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" .env
+          fi
+          test -s .env
+          echo "Supabase secrets validated and written to .env."
       - name: Build APK
         run: ./gradlew --no-daemon --stacktrace clean :app:assembleDebug --no-build-cache --rerun-tasks
 
