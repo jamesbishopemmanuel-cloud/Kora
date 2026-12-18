@@ -306,7 +306,11 @@ class KoraApiClientProvider(
     private val supabaseAuthInterceptor = Interceptor { chain ->
         val original = chain.request()
         val session = runBlocking { sessionStorage.current() }
-        val builder = original.newBuilder().removeHeader("Authorization")
+        val builder = original.newBuilder()
+            .removeHeader("Authorization")
+            // Supabase REST and Edge Functions require the project API key on every request,
+            // including public marketplace reads made before the user signs in.
+            .header("apikey", AppConfig.supabaseApiKey)
 
         if (session.authProvider == "supabase" && !session.accessToken.isNullOrBlank()) {
             builder.header("Authorization", "Bearer ${session.accessToken}")
