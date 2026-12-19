@@ -188,4 +188,46 @@ create policy "Users can request own payouts"
   on public.payouts for insert to authenticated
   with check (user_id = auth.uid() and status = 'pending');
 
+
+alter table public.products
+  add column if not exists sales_count integer not null default 0,
+  add column if not exists rating_avg numeric(3,2) not null default 0;
+
+create table if not exists public.platform_settings (
+  id integer primary key default 1,
+  platform_fee_pct numeric(5,2) not null default 4.00,
+  paystack_enabled boolean not null default false,
+  default_currency text not null default 'NGN',
+  updated_at timestamptz not null default now()
+);
+insert into public.platform_settings(id, platform_fee_pct, paystack_enabled, default_currency)
+values (1,4.00,false,'NGN') on conflict (id) do nothing;
+
+create table if not exists public.notifications (
+  id text primary key default gen_random_uuid()::text,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  message text not null,
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user_created_idx
+  on public.notifications(user_id, created_at desc);
+
+create table if not exists public.coupons (
+  id text primary key default gen_random_uuid()::text,
+  creator_id uuid not null references public.profiles(id) on delete cascade,
+  code text not null,
+  discount_type text not null check (discount_type in ('percent','fixed')),
+  discount_value numeric(12,2) not null check (discount_value > 0),
+  currency text not null default 'NGN',
+  max_uses integer not null default 100,
+  used_count integer not null default 0,
+  expires_at timestamptz,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (creator_id, code)
+);
+
+
 commit;
