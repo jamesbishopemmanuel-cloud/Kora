@@ -241,4 +241,55 @@ create table if not exists public.coupons (
 );
 
 
+
+create or replace function public.kavora_validate_affiliate_payout()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  v_bank text;
+  v_account text;
+  v_available numeric(12,2);
+begin
+  if new.payout_type <> 'affiliate' then return new; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 0));
+
+  select payout_bank, payout_account into v_bank, v_account
+    from public.affiliates
+   where user_id = new.user_id and status = 'approved'
+   limit 1;
+  if not found or coalesce(trim(v_bank),'') = '' or coalesce(trim(v_account),'') = '' then
+    raise exception 'An approved affiliate with saved payout bank details is required.';
+  end if;
+
+  if new.bank_details <> (trim(v_bank) || ' • ' || trim(v_account)) then
+    raise exception 'Affiliate payout bank details must match the saved affiliate profile.';
+  end if;
+
+  select
+    coalesce((select sum(c.amount) from public.commissions c
+      join public.affiliates a on a.id = c.affiliate_id
+      where a.user_id = new.user_id and c.status = 'approved'),0)
+    -
+    coalesce((select sum(p.amount) from public.payouts p
+      where p.user_id = new.user_id and p.payout_type = 'affiliate'
+        and p.status in ('pending','approved','paid')),0)
+    into v_available;
+
+  if new.amount > greatest(0, v_available) then
+    raise exception 'Affiliate payout amount exceeds the available balance.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists trg_kavora_validate_affiliate_payout on public.payouts;
+create trigger trg_kavora_validate_affiliate_payout
+before insert on public.payouts
+for each row execute function public.kavora_validate_affiliate_payout();
+
+
 commit;
