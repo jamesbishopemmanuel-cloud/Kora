@@ -55,6 +55,17 @@ alter table public.transactions
 create index if not exists transactions_order_id_idx on public.transactions(order_id);
 create index if not exists transactions_creator_created_idx on public.transactions(creator_id, created_at desc);
 
+
+alter table public.transactions drop constraint if exists transactions_type_check;
+alter table public.transactions
+  add constraint transactions_type_check
+  check (type = any (array['deposit','withdrawal','refund','transfer','purchase']));
+
+alter table public.transactions drop constraint if exists transactions_status_check;
+alter table public.transactions
+  add constraint transactions_status_check
+  check (status = any (array['pending','processing','completed','cancelled','failed','refunded','success']));
+
 create table if not exists public.affiliate_clicks (
   id text primary key default gen_random_uuid()::text,
   affiliate_code text not null references public.affiliates(affiliate_code) on update cascade on delete cascade,
