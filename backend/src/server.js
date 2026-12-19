@@ -558,10 +558,12 @@ app.post('/functions/v1/verify-payment', optionalAuth, async (req, res) => {
             }
           }
         }
-        await client.query(
-          'INSERT INTO public.notifications (user_id,title,message) VALUES ($1,$2,$3)',
-          [order.creator_id, 'New verified sale via Flutterwave!', order.buyer_name + ' purchased for ' + order.currency + ' ' + order.total_amount + ' (Ref: ' + reference + ').']
-        );
+        if (order.creator_id) {
+          await client.query(
+            'INSERT INTO public.notifications (user_id,title,message) VALUES ($1,$2,$3)',
+            [order.creator_id, 'New verified sale via Flutterwave!', order.buyer_name + ' purchased for ' + order.currency + ' ' + order.total_amount + ' (Ref: ' + reference + ').']
+          );
+        }
       }
       await client.query('COMMIT');
       return res.json({ verified: true, status: 'paid', reference });
