@@ -552,7 +552,7 @@ app.post('/functions/v1/verify-payment', optionalAuth, async (req, res) => {
             if (affiliate.rowCount) {
               const amount = Number((Number(order.total_amount) * Number(product.affiliate_commission_pct) / 100).toFixed(2));
               await client.query(
-                "INSERT INTO public.commissions (affiliate_id,order_id,product_id,amount,currency,status) VALUES ($1,$2,$3,$4,$5,'pending')",
+                "INSERT INTO public.commissions (affiliate_id,order_id,product_id,amount,currency,status) VALUES ($1,$2,$3,$4,$5,'pending') ON CONFLICT (order_id) DO NOTHING",
                 [affiliate.rows[0].id, order.id, product.id, amount, order.currency]
               );
             }
