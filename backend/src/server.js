@@ -291,11 +291,40 @@ app.all('/rest/v1/:table', optionalAuth, async (req, res) => {
             delete data.id;
             break;
           }
-          case 'payouts':
+          case 'payouts': {
             data.user_id = req.user.id;
             data.status = 'pending';
             delete data.id;
+            if (data.payout_type === 'affiliate') {
+              const amount = Number(data.amount);
+              if (!Number.isFinite(amount) || amount <= 0) {
+                return res.status(400).json({ error: 'Enter a valid affiliate payout amount.' });
+              }
+              const affiliate = await pool.query(
+                "SELECT payout_bank, payout_account FROM public.affiliates WHERE user_id = $1 AND status = 'approved' LIMIT 1",
+                [req.user.id]
+              );
+              if (!affiliate.rowCount) {
+                return res.status(403).json({ error: 'An approved affiliate account is required before requesting a payout.' });
+              }
+              const balance = await pool.query(
+                "SELECT COALESCE((SELECT SUM(c.amount) FROM public.commissions c JOIN public.affiliates a ON a.id = c.affiliate_id WHERE a.user_id = $1 AND c.status = 'approved'),0) - COALESCE((SELECT SUM(p.amount) FROM public.payouts p WHERE p.user_id = $1 AND p.payout_type = 'affiliate' AND p.status IN ('pending','approved','paid')),0) AS available",
+                [req.user.id]
+              );
+              const available = Math.max(0, Number(balance.rows[0]?.available || 0));
+              if (amount > available) {
+                return res.status(400).json({ error: 'Payout amount exceeds your available affiliate balance.' });
+              }
+              const bank = String(affiliate.rows[0].payout_bank || '').trim();
+              const account = String(affiliate.rows[0].payout_account || '').trim();
+              if (!bank || !account) {
+                return res.status(400).json({ error: 'Add your affiliate payout bank details before requesting a withdrawal.' });
+              }
+              data.bank_details = bank + ' • ' + account;
+              data.currency = data.currency || 'NGN';
+            }
             break;
+          }
           case 'reviews':
             data.reviewer_id = req.user.id;
             delete data.id;
