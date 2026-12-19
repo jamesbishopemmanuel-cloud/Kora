@@ -43,6 +43,18 @@ create unique index if not exists orders_reference_unique_idx
 create index if not exists orders_affiliate_code_idx
   on public.orders(affiliate_code) where affiliate_code is not null;
 
+alter table public.transactions
+  add column if not exists order_id bigint references public.orders(id) on delete set null,
+  add column if not exists creator_id uuid,
+  add column if not exists gateway text,
+  add column if not exists platform_fee numeric(12,2) not null default 0,
+  add column if not exists creator_net numeric(12,2) not null default 0,
+  add column if not exists payment_method text,
+  add column if not exists gateway_response text,
+  add column if not exists verified_at timestamptz;
+create index if not exists transactions_order_id_idx on public.transactions(order_id);
+create index if not exists transactions_creator_created_idx on public.transactions(creator_id, created_at desc);
+
 create table if not exists public.affiliate_clicks (
   id text primary key default gen_random_uuid()::text,
   affiliate_code text not null references public.affiliates(affiliate_code) on update cascade on delete cascade,
@@ -130,7 +142,7 @@ begin
   insert into public.commissions
     (affiliate_id, order_id, product_id, amount, currency, status)
   values
-    (v_affiliate.id, new.id::text, new.product_id, v_amount, coalesce(new.currency, 'NGN'), 'pending')
+    (v_affiliate.id, new.id::text, new.product_id, v_amount, coalesce(new.currency, 'NGN'), 'approved')
   on conflict (order_id) do nothing;
 
   return new;
