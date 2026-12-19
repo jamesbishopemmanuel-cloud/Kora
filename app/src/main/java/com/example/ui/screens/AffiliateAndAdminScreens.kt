@@ -96,7 +96,7 @@ fun AffiliateScreen(
                 }
             }
         } else {
-            val totalEarned = uiState.affiliateCommissions.filter { it.status == "approved" || it.status == "paid" }.sumOf { it.amount }
+            val totalEarned = uiState.affiliateCommissions.filter { it.status == "approved" }.sumOf { it.amount }
             val paidOut = uiState.affiliatePayouts.filter { it.status != "rejected" }.sumOf { it.amount }
             val available = maxOf(0.0, totalEarned - paidOut)
             val currency = uiState.affiliateCommissions.firstOrNull()?.currency ?: "NGN"
