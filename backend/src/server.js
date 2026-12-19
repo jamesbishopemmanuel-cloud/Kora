@@ -459,8 +459,8 @@ app.post('/functions/v1/init-payment', optionalAuth, async (req, res) => {
     );
     order = inserted.rows[0];
     await client.query(
-      'INSERT INTO public.transactions (order_id,creator_id,reference,gateway,amount,platform_fee,creator_net,currency,status) VALUES ($1,$2,$3,\'flutterwave\',$4,$5,$6,$7,\'pending\')',
-      [order.id, product.creator_id, reference, total, fee, net, product.currency]
+      'INSERT INTO public.transactions (user_id,type,order_id,creator_id,reference,gateway,provider,amount,platform_fee,creator_net,currency,status) VALUES ($1,\'purchase\',$2,$3,$4,\'flutterwave\',\'flutterwave\',$5,$6,$7,$8,\'pending\')',
+      [req.user.id, order.id, product.creator_id, reference, total, fee, net, product.currency]
     );
     await client.query('COMMIT');
 
