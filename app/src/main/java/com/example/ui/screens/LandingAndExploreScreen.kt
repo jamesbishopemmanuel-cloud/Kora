@@ -350,7 +350,7 @@ fun LandingAndExploreScreen(
                             rowProducts.forEach { product ->
                                 ProductMarketplaceCard(
                                     product = product,
-                                    creatorHandle = creatorHandleMap[product.creatorId],
+                                    creatorHandle = product.creatorId?.let { creatorHandleMap[it] },
                                     onClick = { onOpenProduct(product) },
                                     modifier = Modifier.weight(1f),
                                 )
