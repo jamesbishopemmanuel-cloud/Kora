@@ -176,7 +176,7 @@ fun AffiliateScreen(
                         FilledTonalButton(
                             onClick = {
                                 val code = aff?.affiliateCode ?: "JOIN"
-                                val link = "${AppConfig.publicSiteBaseUrl}/product/${prod.id}?ref=$code"
+                                val link = "${AppConfig.publicSiteBaseUrl}/#/product/${prod.id}?ref=$code"
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 cm.setPrimaryClip(ClipData.newPlainText("Referral Link", link))
                                 copiedMsg = "Copied referral link: $link"
