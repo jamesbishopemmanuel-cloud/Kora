@@ -5,6 +5,9 @@ import java.text.NumberFormat
 import java.util.Locale
 
 object AppConfig {
+    // Public GitHub Pages site used for shareable product, affiliate, and storefront URLs.
+    const val publicSiteBaseUrl = "https://jamesbishopemmanuel-cloud.github.io/Kora"
+
     // Use an explicitly configured API URL when provided; otherwise use the Supabase project URL for PostgREST and Edge Functions.
     val koraApiUrl: String
         get() = BuildConfig.KORA_API_URL.trim().trimEnd('/').ifBlank { supabaseUrl }
