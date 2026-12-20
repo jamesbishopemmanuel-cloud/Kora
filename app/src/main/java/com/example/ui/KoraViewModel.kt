@@ -13,6 +13,7 @@ import com.example.data.repository.KoraRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -564,29 +565,39 @@ class KoraViewModel(
             var assetPath = existing?.assetPath
             var finalAssetName = existing?.assetFileName
 
-            if (coverUri != null) {
-                val path = "${creator.id}/cover_${UUID.randomUUID()}.jpg"
-                repository.uploadUriToBucket(contentResolver, coverUri, "product-covers", path, coverMimeType)
-                    .onSuccess { coverUrl = it }
-                    .onFailure { err ->
-                        _uiState.update { it.copy(isBusy = false, errorBanner = "Cover upload failed: ${err.message}") }
-                        return@launch
-                    }
+            // Start both independent Storage uploads together to avoid serial network wait time.
+            val coverUpload = coverUri?.let { uri ->
+                async {
+                    val path = "${creator.id}/cover_${UUID.randomUUID()}.jpg"
+                    repository.uploadUriToBucket(contentResolver, uri, "product-covers", path, coverMimeType)
+                }
             }
 
-            if (assetUri != null) {
-                val safeName = (assetFileName ?: "asset_${System.currentTimeMillis()}").replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                val path = "${creator.id}/${UUID.randomUUID()}_$safeName"
-                repository.uploadUriToBucket(contentResolver, assetUri, "digital-assets", path, assetMimeType)
-                    .onSuccess {
-                        assetPath = it
-                        finalAssetName = assetFileName ?: safeName
-                    }
-                    .onFailure { err ->
-                        _uiState.update { it.copy(isBusy = false, errorBanner = "Digital file upload failed: ${err.message}") }
-                        return@launch
-                    }
+            val safeName = (assetFileName ?: "asset_${System.currentTimeMillis()}")
+                .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val assetUpload = assetUri?.let { uri ->
+                async {
+                    val path = "${creator.id}/${UUID.randomUUID()}_$safeName"
+                    repository.uploadUriToBucket(contentResolver, uri, "digital-assets", path, assetMimeType)
+                }
             }
+
+            coverUpload?.await()
+                ?.onSuccess { coverUrl = it }
+                ?.onFailure { err ->
+                    _uiState.update { it.copy(isBusy = false, errorBanner = "Cover upload failed: ${err.message}") }
+                    return@launch
+                }
+
+            assetUpload?.await()
+                ?.onSuccess {
+                    assetPath = it
+                    finalAssetName = assetFileName ?: safeName
+                }
+                ?.onFailure { err ->
+                    _uiState.update { it.copy(isBusy = false, errorBanner = "Digital file upload failed: ${err.message}") }
+                    return@launch
+                }
 
             val slug = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-') + "-" + UUID.randomUUID().toString().take(4)
 
