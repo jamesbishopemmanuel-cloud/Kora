@@ -21,6 +21,18 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Inject public Supabase config from GitHub Secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.KORA_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || secrets.KORA_SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_URL:-}" || { echo "::error::Missing SUPABASE_URL or KORA_SUPABASE_URL GitHub secret"; exit 1; }
+          test -n "${SUPABASE_PUBLISHABLE_KEY:-}" || { echo "::error::Missing SUPABASE_PUBLISHABLE_KEY, KORA_SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY GitHub secret"; exit 1; }
+          case "$SUPABASE_URL" in https://*.supabase.co) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
+          case "$SUPABASE_PUBLISHABLE_KEY" in sb_publishable_*|eyJ*) ;; *) echo "::error::Use a publishable key or legacy anon key, never a secret/service_role key"; exit 1 ;; esac
+          export SUPABASE_URL SUPABASE_PUBLISHABLE_KEY
+          node -e 'const fs=require("fs"); const c={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY}; fs.writeFileSync("config.js","window.KAVORA_SUPABASE_CONFIG = "+JSON.stringify(c)+";\\n",{mode:0o644});'
       - name: Upload static Kavora website
         uses: actions/upload-pages-artifact@v3
         with:
