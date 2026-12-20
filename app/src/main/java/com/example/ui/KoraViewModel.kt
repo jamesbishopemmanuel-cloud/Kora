@@ -768,11 +768,12 @@ class KoraViewModel(
     fun applyCouponCode() {
         val checkout = _uiState.value.checkout
         val product = checkout.product ?: return
+        val creatorId = product.creatorId ?: return
         val code = checkout.couponInput.trim().uppercase()
         if (code.isBlank()) return
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, errorBanner = null) }
-            repository.validateCoupon(product.creatorId, code)
+            repository.validateCoupon(creatorId, code)
                 .onSuccess { coupon ->
                     if (coupon == null || coupon.usedCount >= coupon.maxUses) {
                         _uiState.update {
@@ -802,10 +803,11 @@ class KoraViewModel(
     fun logAbandonedCheckoutIfApplicable() {
         val checkout = _uiState.value.checkout
         val product = checkout.product ?: return
+        val creatorId = product.creatorId ?: return
         if (checkout.buyerEmail.contains("@") && checkout.stage == PaymentFlowStage.AWAITING_GATEWAY) {
             viewModelScope.launch {
                 repository.logAbandonedCart(
-                    creatorId = product.creatorId,
+                    creatorId = creatorId,
                     productId = product.id,
                     buyerEmail = checkout.buyerEmail,
                     amount = checkout.totalAmount,
