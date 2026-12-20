@@ -83,7 +83,7 @@ fun StorefrontScreen(
                     )
                     IconButton(
                         onClick = {
-                            val link = "https://kora.app/store/$username"
+                            val link = "${AppConfig.publicSiteBaseUrl}/store/$username"
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("Storefront URL", link))
                             copiedMessage = "Copied $link"
@@ -250,9 +250,9 @@ fun ProductDetailScreen(
                         onClick = {
                             val ref = uiState.affiliateProfile?.takeIf { it.status == "approved" }?.affiliateCode
                             val shareLink = if (ref != null) {
-                                "https://kora.app/product/${product.id}?ref=$ref"
+                                "${AppConfig.publicSiteBaseUrl}/product/${product.id}?ref=$ref"
                             } else {
-                                "https://kora.app/product/${product.id}"
+                                "${AppConfig.publicSiteBaseUrl}/product/${product.id}"
                             }
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -323,7 +323,7 @@ fun ProductDetailScreen(
                                 onClick = {
                                     val affCode = uiState.affiliateProfile?.takeIf { it.status == "approved" }?.affiliateCode
                                     if (affCode != null) {
-                                        val link = "https://kora.app/product/${product.id}?ref=$affCode"
+                                        val link = "${AppConfig.publicSiteBaseUrl}/product/${product.id}?ref=$affCode"
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                         cm.setPrimaryClip(ClipData.newPlainText("Affiliate Link", link))
                                         localNotice = "Copied affiliate link: $link"
