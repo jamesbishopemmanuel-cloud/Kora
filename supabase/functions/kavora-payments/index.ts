@@ -109,6 +109,7 @@ Deno.serve(async (req: Request) => {
       const creatorNet = Number((amount - platformFee).toFixed(2));
 
       const { data: order, error: orderError } = await admin.from("orders").insert({
+        id: crypto.randomUUID(),
         buyer_id: user.id,
         buyer_email: user.email || "",
         buyer_name: String(body?.buyer_name || user.user_metadata?.full_name || user.email || "Customer").slice(0, 120),
@@ -126,6 +127,11 @@ Deno.serve(async (req: Request) => {
       if (orderError) throw orderError;
 
       const { error: transactionError } = await admin.from("transactions").insert({
+        user_id: user.id,
+        type: "purchase",
+        provider: "flutterwave",
+        description: "Purchase: " + product.title,
+        metadata: { order_id: order.id, product_id: product.id },
         order_id: order.id,
         creator_id: product.creator_id,
         reference,
