@@ -51,7 +51,7 @@ data class ProfileUpdate(
 @JsonClass(generateAdapter = true)
 data class Product(
     val id: String = "",
-    @Json(name = "creator_id") val creatorId: String = "",
+    @Json(name = "creator_id") val creatorId: String? = null,
     val title: String = "",
     val slug: String = "",
     val description: String = "",
