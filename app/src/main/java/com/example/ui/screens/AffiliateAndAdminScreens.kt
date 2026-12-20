@@ -287,19 +287,6 @@ fun AccountAndAdminScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(
-                                    if (profile.isVerified) Icons.Filled.Verified else Icons.Filled.Info,
-                                    contentDescription = null,
-                                    tint = if (profile.isVerified) KoraEmerald else KoraAmber,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                                Text(
-                                    if (profile.isVerified) "Verified account" else "Email verification pending",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (profile.isVerified) KoraEmerald else KoraAmber,
-                                )
-                            }
                             TextButton(onClick = onRefreshAccount, enabled = !uiState.isBusy) {
                                 Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -393,17 +380,6 @@ fun AccountAndAdminScreen(
                     icon = Icons.Filled.LockReset,
                     onClick = { showPasswordResetDialog = true },
                 )
-            }
-            if (!profile.isVerified) {
-                item {
-                    AccountActionRow(
-                        title = "Verify email address",
-                        subtitle = "Send a new verification message to ${profile.email}",
-                        icon = Icons.Filled.MarkEmailRead,
-                        onClick = { onResendVerification(profile.email) },
-                        enabled = !uiState.isBusy,
-                    )
-                }
             }
 
             if (uiState.notifications.isNotEmpty()) {
