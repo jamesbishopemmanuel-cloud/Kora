@@ -90,7 +90,6 @@ data class ProductDraftPayload(
     val currency: String,
     @Json(name = "cover_image_url") val coverImageUrl: String? = null,
     @Json(name = "asset_path") val assetPath: String? = null,
-    @Json(name = "asset_file_name") val assetFileName: String? = null,
     @Json(name = "affiliate_enabled") val affiliateEnabled: Boolean = true,
     @Json(name = "affiliate_commission_pct") val affiliateCommissionPct: Double = 15.0,
     @Json(name = "billing_interval") val billingInterval: String? = null,
