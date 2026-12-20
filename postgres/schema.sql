@@ -49,6 +49,12 @@ create table if not exists public.products (
   created_at timestamptz not null default now()
 );
 
+-- Upgrade existing installations too: CREATE TABLE IF NOT EXISTS does not add new columns.
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS asset_path text;
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS asset_file_name text;
+
 -- 3. COURSE MODULES & LESSONS
 create table if not exists public.course_modules (
   id text primary key default gen_random_uuid()::text,
