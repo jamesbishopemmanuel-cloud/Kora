@@ -148,7 +148,16 @@ Deno.serve(async (req: Request) => {
         throw transactionError;
       }
 
-      const callbackUrl = new URL(req.headers.get("origin") || "https://example.com");
+      const requestOrigin = req.headers.get("origin") || "";
+      let callbackUrl: URL;
+      try {
+        callbackUrl = new URL(String(body?.callback_url || requestOrigin));
+      } catch {
+        return json({ error: "Invalid checkout return URL." }, 400);
+      }
+      if (!requestOrigin || callbackUrl.origin !== requestOrigin) {
+        return json({ error: "Checkout return URL must use the Kavora website origin." }, 400);
+      }
       const paymentResponse = await fetch("https://api.flutterwave.com/v3/payments", {
         method: "POST",
         headers: {
