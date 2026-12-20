@@ -32,7 +32,7 @@ jobs:
           case "$SUPABASE_URL" in https://*.supabase.co) ;; *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL"; exit 1 ;; esac
           case "$SUPABASE_PUBLISHABLE_KEY" in sb_publishable_*|eyJ*) ;; *) echo "::error::Use a publishable key or legacy anon key, never a secret/service_role key"; exit 1 ;; esac
           export SUPABASE_URL SUPABASE_PUBLISHABLE_KEY
-          node -e 'const fs=require("fs"); const c={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY}; fs.writeFileSync("config.js","window.KAVORA_SUPABASE_CONFIG = "+JSON.stringify(c)+";\\n",{mode:0o644});'
+          node -e 'const fs=require("fs"); const c={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY}; fs.writeFileSync("config.js","window.KAVORA_SUPABASE_CONFIG = "+JSON.stringify(c)+";\n",{mode:0o644});'
       - name: Upload static Kavora website
         uses: actions/upload-pages-artifact@v3
         with:
