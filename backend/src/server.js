@@ -615,7 +615,7 @@ app.post('/functions/v1/get-download-url', optionalAuth, async (req, res) => {
   if (!productId) return res.status(400).json({ error: 'Product ID is required.' });
   try {
     const result = await pool.query(
-      'SELECT p.asset_path, p.asset_file_name FROM public.orders o JOIN public.products p ON p.id = o.product_id ' +
+      'SELECT p.asset_path FROM public.orders o JOIN public.products p ON p.id = o.product_id ' +
       'WHERE o.buyer_id = $1 AND o.product_id = $2 AND o.status = \'paid\' ORDER BY o.created_at DESC LIMIT 1',
       [req.user.id, productId]
     );
@@ -648,7 +648,7 @@ app.post('/functions/v1/get-download-url', optionalAuth, async (req, res) => {
       ? signed.signedURL
       : endpoint(process.env.SUPABASE_URL) + '/storage/v1' +
         (signed.signedURL.startsWith('/') ? signed.signedURL : '/' + signed.signedURL);
-    return res.json({ download_url: downloadUrl, file_name: result.rows[0].asset_file_name || null, access: 'verified_purchase' });
+    return res.json({ download_url: downloadUrl, file_name: String(result.rows[0].asset_path || '').split('/').filter(Boolean).pop() || null, access: 'verified_purchase' });
   } catch {
     return res.status(500).json({ error: 'Unable to authorize this download.' });
   }
