@@ -201,7 +201,14 @@ class KoraRepository(
                 }
             }
             storedProfile ?: fallback
-        }.onFailure { sessionStorage.clearSession() }
+        }
+    }
+
+    private suspend fun ensureFreshSupabaseSession() {
+        val profile = refreshSessionIfNeeded().getOrElse { error ->
+            throw IllegalStateException("Unable to verify your Supabase session. Check your connection and sign in again if needed. ${error.message.orEmpty()}")
+        }
+        check(profile != null) { "Your Supabase session has expired. Please sign in again." }
     }
 
     suspend fun logout(): Result<Unit> = withContext(Dispatchers.IO) {
@@ -245,6 +252,7 @@ class KoraRepository(
         objectPath: String,
         mimeType: String,
     ): Result<String> = safeCall {
+        ensureFreshSupabaseSession()
         check(AppConfig.isSupabaseConfigured) { "Supabase Storage is not configured. Check SUPABASE_URL and either SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY." }
         val active = sessionStorage.current()
         if (!active.isLoggedIn || active.authProvider != "supabase" ||
@@ -305,10 +313,12 @@ class KoraRepository(
     }
 
     suspend fun createProduct(payload: ProductDraftPayload): Result<Product> = safeCall {
+        ensureFreshSupabaseSession()
         client.restApi.createProduct(payload).first()
     }
 
     suspend fun updateProduct(productId: String, fields: Map<String, Any?>): Result<Product> = safeCall {
+        ensureFreshSupabaseSession()
         client.restApi.updateProduct(idFilter = "eq.$productId", fields = fields).first()
     }
 
