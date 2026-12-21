@@ -546,9 +546,17 @@ app.post('/functions/v1/verify-payment', optionalAuth, async (req, res) => {
     if (!verification.ok || verifyJson.status !== 'success' || !tx) {
       return res.json({ verified: false, status: 'pending', message: 'Payment has not been verified yet.' });
     }
-    if (Number(tx.amount) < Number(initialOrder.total_amount) ||
-        String(tx.currency || '').toUpperCase() !== String(initialOrder.currency).toUpperCase()) {
-      return res.status(400).json({ verified: false, message: 'Paid amount or currency does not match the order.' });
+    if (
+      String(tx.status || '').toLowerCase() !== 'successful' ||
+      String(tx.tx_ref || '') !== reference ||
+      !Number.isFinite(Number(tx.amount)) ||
+      Number(tx.amount) + 0.000001 < Number(initialOrder.total_amount) ||
+      String(tx.currency || '').toUpperCase() !== String(initialOrder.currency).toUpperCase()
+    ) {
+      return res.status(400).json({
+        verified: false,
+        message: 'Flutterwave has not confirmed the exact order reference, successful status, amount, and currency.'
+      });
     }
 
     const client = await pool.connect();
