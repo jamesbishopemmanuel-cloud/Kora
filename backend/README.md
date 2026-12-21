@@ -32,7 +32,6 @@ Run the bucket and Storage policy SQL in `SUPABASE_SETUP.md`. The `avatars` and 
 
 Add these GitHub Actions repository secrets for the APK workflow:
 
-- `KORA_API_URL`: deployed Kavora API HTTPS base URL, without a trailing slash.
 - `SUPABASE_URL`: Supabase project URL.
 - `SUPABASE_PUBLISHABLE_KEY`: Supabase publishable key.
 - `SUPABASE_REDIRECT_URL`: optional redirect URL allowlisted in Supabase Auth for password recovery.
