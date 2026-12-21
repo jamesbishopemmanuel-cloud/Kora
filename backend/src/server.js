@@ -40,7 +40,8 @@ const qid = (name) => {
   if (!identifier.test(name)) throw new Error('Invalid database identifier.');
   return '"' + name + '"';
 };
-const endpoint = (value) => String(value || '').replace(/\/+$/, '');
+// Normalize dashboard-pasted URLs: remove surrounding whitespace/quotes and trailing slashes.
+const endpoint = (value) => String(value || '').trim().replace(/^["']|["']$/g, '').trim().replace(/\/+$/, '');
 
 async function flutterwaveRequest(req, payload) {
   const response = await fetch(endpoint(process.env.SUPABASE_URL) + '/functions/v1/flutterwave-payments', {
@@ -249,10 +250,12 @@ app.get('/health', async (_req, res) => {
 app.get('/health/supabase', async (_req, res) => {
   const base = endpoint(process.env.SUPABASE_URL);
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-  if (!base || !key) {
+  let hostname = null;
+  try { hostname = new URL(base).hostname; } catch {}
+  if (!base || !key || !hostname || !base.startsWith('https://')) {
     return res.status(503).json({
       status: 'not_configured',
-      hasSupabaseUrl: Boolean(base),
+      hasSupabaseUrl: Boolean(hostname),
       hasPublishableKey: Boolean(key)
     });
   }
@@ -265,6 +268,7 @@ app.get('/health/supabase', async (_req, res) => {
     });
     return res.status(response.ok ? 200 : 502).json({
       status: response.ok ? 'connected' : 'supabase_rejected_request',
+      supabaseHost: hostname,
       supabaseHttpStatus: response.status
     });
   } catch (error) {
@@ -275,6 +279,7 @@ app.get('/health/supabase', async (_req, res) => {
     });
     return res.status(503).json({
       status: 'network_error',
+      supabaseHost: hostname,
       errorName: error?.name || 'Error',
       networkCode: error?.cause?.code || null
     });
