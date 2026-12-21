@@ -57,10 +57,11 @@ jobs:
           fi
           test -s debug.keystore
 
-      - name: Require the two public Supabase configuration values
+      - name: Require public Supabase and Flutterwave configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
@@ -72,14 +73,17 @@ jobs:
             echo "::error::SUPABASE_PUBLISHABLE_KEY is missing or invalid. Add the Supabase publishable key (sb_publishable_...) to GitHub Actions secrets."
             exit 1
           }
+          [[ "${FLUTTERWAVE_PUBLIC_KEY:-}" == FLWPUBK-* ]] || {
+            echo "::error::FLUTTERWAVE_PUBLIC_KEY is missing or invalid. Add your Flutterwave public key (FLWPUBK-...) to GitHub Actions secrets. Do not use the Flutterwave secret key."
+            exit 1
+          }
           {
             printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
             printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "$SUPABASE_PUBLISHABLE_KEY"
+            printf 'FLUTTERWAVE_PUBLIC_KEY=%s\n' "$FLUTTERWAVE_PUBLIC_KEY"
           } > .env
           chmod 600 .env
-          grep -Fqx "SUPABASE_URL=$SUPABASE_URL" .env
-          grep -Fqx "SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" .env
-          echo "Public Supabase configuration validated."
+          echo "Public Supabase and Flutterwave configuration validated."
 
       - name: Build APK
         run: ./gradlew --no-daemon --stacktrace clean :app:assembleDebug --no-build-cache --rerun-tasks
