@@ -12,8 +12,9 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const secret = Deno.env.get("FLUTTERWAVE_SECRET_KEY") || "";
-  if (req.method === "GET") return json({ configured: ((secret.startsWith("FLWSECK-") || secret.startsWith("FLWSECK_TEST-")) || secret.startsWith("FLWSECK_TEST-")) });
-  if (!secret.startsWith("FLWSECK-")) {
+  const secretConfigured = secret.startsWith("FLWSECK-") || secret.startsWith("FLWSECK_TEST-");
+  if (req.method === "GET") return json({ configured: secretConfigured });
+  if (!secretConfigured) {
     return json({ error: "Flutterwave secret key is not configured in Supabase Edge Function Secrets." }, 503);
   }
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
