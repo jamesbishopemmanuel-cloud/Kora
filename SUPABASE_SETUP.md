@@ -74,6 +74,17 @@ Both the Android APK workflow and GitHub Pages deployment validate these values 
 
 A publishable/public key is intended for client-side configuration. Never put the Flutterwave secret key, Supabase secret/service-role key, or database password in the Android app, website config, or client-side GitHub build output.
 
-## 5. Server-side payment and download configuration
+## 5. Flutterwave secret in Supabase (required)
 
-Kora's hosted-checkout payment flow still needs the Flutterwave secret key on the trusted server to initialize and verify payments. Configure `FLUTTERWAVE_SECRET_KEY` only in the backend host's environment or the relevant Supabase Edge Function Secrets. Do not substitute the public key for the secret key on the server, and do not expose the secret in the APK or public website.
+Kora routes Flutterwave payment initialization and verification through the Supabase Edge Function `flutterwave-payments`. The Flutterwave secret key is read only by that function and is not stored in the Android app, website, or backend host.
+
+In Supabase Dashboard → Edge Functions → Secrets, add:
+
+- Name: `FLUTTERWAVE_SECRET_KEY`
+- Value: Your Flutterwave secret key. Live keys begin with `FLWSECK-`; test keys begin with `FLWSECK_TEST-`.
+
+Do not add this secret to GitHub Actions, the repository, Android `.env`, or the public website. The function's status endpoint reports only whether a valid-looking secret is configured; it never returns the secret value.
+
+Both Android APK and GitHub Pages workflows call the function's status endpoint and fail if the function is unavailable or Supabase cannot read a supported `FLWSECK-` key. The workflows do not receive the secret itself.
+
+The backend continues to authenticate each customer with their Supabase session and delegates the Flutterwave API request to the Edge Function. Keep the Supabase URL/publishable key and Flutterwave public key in GitHub Actions secrets as described above.
