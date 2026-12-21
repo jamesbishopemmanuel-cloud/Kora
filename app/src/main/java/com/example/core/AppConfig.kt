@@ -8,13 +8,8 @@ object AppConfig {
     // Public GitHub Pages site used for shareable product, affiliate, and storefront URLs.
     const val publicSiteBaseUrl = "https://jamesbishopemmanuel-cloud.github.io/Kora"
 
-    // Kora's Express API is separate from Supabase. Never fall back to the Supabase URL:
-    // payment routes such as /functions/v1/init-payment exist on the Kora backend only.
-    // Railway-hosted Kavora API. A GitHub Actions KORA_API_URL value may override this default.
-    private const val defaultKoraApiUrl = "https://kora-production-aaf1e986.up.railway.app"
-
-    val koraApiUrl: String
-        get() = BuildConfig.KORA_API_URL.trim().trimEnd('/').ifBlank { defaultKoraApiUrl }
+    // Fixed Kavora API endpoint. No KORA_API_URL build secret or environment value is read.
+    const val koraApiUrl = "https://kora-production-aaf1e986.up.railway.app"
 
     val isBackendConfigured: Boolean
         get() = koraApiUrl.startsWith("https://") &&
