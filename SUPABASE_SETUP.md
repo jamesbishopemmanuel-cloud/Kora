@@ -66,12 +66,11 @@ Run `postgres/schema.sql` in the Supabase SQL Editor. Keep database credentials 
 
 Add these four values under Repository → Settings → Secrets and variables → Actions → New repository secret:
 
-- `KORA_API_URL` — The HTTPS base URL of your deployed Kora Express backend (for example, your backend hosting service URL). Do not enter the Supabase project URL here.
 - `SUPABASE_URL` — Your Supabase project URL, for example `https://project-ref.supabase.co`.
 - `SUPABASE_PUBLISHABLE_KEY` — Your Supabase publishable key, beginning with `sb_publishable_`.
 - `FLUTTERWAVE_PUBLIC_KEY` — Your Flutterwave public key, beginning with `FLWPUBK-`.
 
-The Android APK workflow validates these values and stops with a clear error if one is missing or invalid. The app uses `KORA_API_URL` for Kora backend routes such as payment initialization and verification; it must point to the deployed Kora backend, not Supabase. The Android Gradle configuration already reads `FLUTTERWAVE_PUBLIC_KEY` from the generated `.env` file into `BuildConfig.FLUTTERWAVE_PUBLIC_KEY`. The website workflow exposes the same public key as `window.KAVORA_SUPABASE_CONFIG.flutterwavePublicKey` in its generated `config.js`.
+The Android app uses its fixed Kavora API endpoint in source code; no `KORA_API_URL` GitHub secret or environment value is read. The Android APK workflow validates Supabase and Flutterwave public configuration. The website workflow exposes the Flutterwave public key as `window.KAVORA_SUPABASE_CONFIG.flutterwavePublicKey` in its generated `config.js`.
 
 A publishable/public key is intended for client-side configuration. Never put the Flutterwave secret key, Supabase secret/service-role key, or database password in the Android app, website config, or client-side GitHub build output.
 
