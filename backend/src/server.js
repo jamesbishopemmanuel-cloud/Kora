@@ -73,31 +73,59 @@ async function roleFor(userId) {
   return result.rows[0]?.role || 'customer';
 }
 async function optionalAuth(req, res, next) {
-  try {
-    req.user = null;
-    req.role = 'anonymous';
-    const header = req.get('authorization') || '';
-    if (!header) return next();
-    if (!header.startsWith('Bearer ')) return res.status(401).json({ error: 'Invalid authorization header.' });
-    const jwt = header.slice(7).trim();
-    const response = await fetch(endpoint(process.env.SUPABASE_URL) + '/auth/v1/user', {
-      headers: {
-        apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
-        Authorization: 'Bearer ' + jwt,
-        Accept: 'application/json'
-      }
-    });
-    const user = await response.json().catch(() => ({}));
-    if (!response.ok || !user.id) {
-      return res.status(401).json({ error: 'Your Supabase session is invalid or expired. Please sign in again.' });
-    }
-    const metadata = user.user_metadata || {};
-    req.user = { id: user.id, email: user.email || '', name: metadata.full_name || user.email || '' };
-    req.role = await roleFor(user.id);
-    return next();
-  } catch {
-    return res.status(503).json({ error: 'Supabase authentication is temporarily unavailable.' });
+  req.user = null;
+  req.role = 'anonymous';
+  const header = req.get('authorization') || '';
+  if (!header) return next();
+  if (!header.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Invalid authorization header.' });
   }
+
+  // Keep Supabase token validation separate from the PostgreSQL profile lookup.
+  // A database connection failure must never be reported as a Supabase Auth outage.
+  let response;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      response = await fetch(endpoint(process.env.SUPABASE_URL) + '/auth/v1/user', {
+        headers: {
+          apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
+          Authorization: 'Bearer ' + header.slice(7).trim(),
+          Accept: 'application/json'
+        },
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+  } catch (error) {
+    console.error('Supabase Auth validation request failed:', error?.message || error);
+    return res.status(503).json({
+      error: 'Kavora could not reach Supabase Auth. Check the backend SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, and outbound network connection.'
+    });
+  }
+
+  const user = await response.json().catch(() => ({}));
+  if (response.status === 401 || response.status === 403 || !response.ok && response.status < 500) {
+    return res.status(401).json({ error: 'Your Supabase session is invalid or expired. Please sign in again.' });
+  }
+  if (!response.ok || !user.id) {
+    console.error('Supabase Auth returned an unsuccessful response:', response.status);
+    return res.status(503).json({ error: 'Supabase Auth is temporarily unavailable. Please try again shortly.' });
+  }
+
+  const metadata = user.user_metadata || {};
+  req.user = { id: user.id, email: user.email || '', name: metadata.full_name || user.email || '' };
+  try {
+    req.role = await roleFor(user.id);
+  } catch (error) {
+    console.error('Kavora PostgreSQL profile lookup failed:', error?.message || error);
+    return res.status(503).json({
+      error: 'Your Supabase session is valid, but Kavora could not load your account role from PostgreSQL. Check the Railway DATABASE_URL and database connectivity.'
+    });
+  }
+  return next();
 }
 function requireUser(req, res) {
   if (!req.user) {
