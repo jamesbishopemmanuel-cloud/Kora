@@ -76,10 +76,14 @@ class KoraRepository(
             val session = supabaseAuth.signUp(cleanEmail, password, metadata) ?: return@runCatching null
             sessionStorage.saveSession(session.accessToken, session.refreshToken, session.userId, cleanEmail, "supabase")
             val profile = profileFromSupabase(session.user, session.userId, cleanEmail)
-            client.restApi.upsertProfile(ProfileUpsert(
-                profile.id, profile.email, profile.fullName, profile.username, profile.role,
-                profile.storeName, profile.storeDescription
-            ))
+            // Supabase Auth is the source of truth. Profile-table availability must not
+            // block account creation or leave a newly created user unable to sign in.
+            runCatching {
+                client.restApi.upsertProfile(ProfileUpsert(
+                    profile.id, profile.email, profile.fullName, profile.username, profile.role,
+                    profile.storeName, profile.storeDescription
+                ))
+            }
             profile
         }
     }
@@ -96,10 +100,14 @@ class KoraRepository(
                 client.restApi.getProfiles(idFilter = "eq.${session.userId}").firstOrNull()
             }.getOrNull()
             if (storedProfile == null) {
-                client.restApi.upsertProfile(ProfileUpsert(
-                    fallback.id, fallback.email, fallback.fullName, fallback.username, fallback.role,
-                    fallback.storeName, fallback.storeDescription
-                ))
+                // Profile sync is best-effort: a Railway/Postgres 503 must not undo a
+                // successful Supabase password sign-in.
+                runCatching {
+                    client.restApi.upsertProfile(ProfileUpsert(
+                        fallback.id, fallback.email, fallback.fullName, fallback.username, fallback.role,
+                        fallback.storeName, fallback.storeDescription
+                    ))
+                }
             }
             storedProfile ?: fallback
         }
@@ -183,10 +191,14 @@ class KoraRepository(
                 client.restApi.getProfiles(idFilter = "eq.${current.userId}").firstOrNull()
             }.getOrNull()
             if (storedProfile == null) {
-                client.restApi.upsertProfile(ProfileUpsert(
-                    fallback.id, fallback.email, fallback.fullName, fallback.username, fallback.role,
-                    fallback.storeName, fallback.storeDescription
-                ))
+                // Do not discard a valid Supabase session just because the app database
+                // is temporarily unavailable.
+                runCatching {
+                    client.restApi.upsertProfile(ProfileUpsert(
+                        fallback.id, fallback.email, fallback.fullName, fallback.username, fallback.role,
+                        fallback.storeName, fallback.storeDescription
+                    ))
+                }
             }
             storedProfile ?: fallback
         }.onFailure { sessionStorage.clearSession() }
