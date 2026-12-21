@@ -53,8 +53,8 @@ Deno.serve(async (req: Request) => {
   } else if (action === "verify") {
     const tx_ref = String(body.tx_ref || "");
     if (!tx_ref) return json({ error: "Transaction reference is required." }, 400);
-    response = await fetch("https://api.flutterwave.com/v3/transactions?tx_ref=" + encodeURIComponent(tx_ref) + "&status=successful", {
-      headers: { Authorization: "Bearer " + secret },
+    response = await fetch("https://api.flutterwave.com/v3/transactions/verify_by_reference?tx_ref=" + encodeURIComponent(tx_ref), {
+      headers: { Authorization: "Bearer " + secret, Accept: "application/json" },
     });
   } else {
     return json({ error: "Unsupported payment action." }, 400);
