@@ -451,8 +451,6 @@ app.all('/rest/v1/:table', optionalAuth, async (req, res) => {
 
 app.post('/functions/v1/init-payment', optionalAuth, async (req, res) => {
   if (!requireUser(req, res)) return;
-  const secret = process.env.FLUTTERWAVE_SECRET_KEY;
-  if (!secret) return res.status(503).json({ error: 'Flutterwave secret key is not configured on the Kora backend.' });
   const productId = String(req.body?.product_id || '');
   if (!productId) return res.status(400).json({ error: 'Product ID is required.' });
 
@@ -534,8 +532,6 @@ app.post('/functions/v1/init-payment', optionalAuth, async (req, res) => {
 
 app.post('/functions/v1/verify-payment', optionalAuth, async (req, res) => {
   if (!requireUser(req, res)) return;
-  const secret = process.env.FLUTTERWAVE_SECRET_KEY;
-  if (!secret) return res.status(503).json({ error: 'Flutterwave secret key is not configured on the Kora backend.' });
   const reference = String(req.body?.reference || '');
   if (!reference) return res.status(400).json({ error: 'Missing transaction reference.' });
   try {
