@@ -59,7 +59,6 @@ jobs:
 
       - name: Require public Supabase and Flutterwave configuration
         env:
-          KORA_API_URL: ${{ secrets.KORA_API_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -67,10 +66,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -n "${KORA_API_URL:-}" && "${KORA_API_URL%/}" == "${SUPABASE_URL%/}" ]]; then
-            echo "::error::KORA_API_URL must point to the Kavora Railway backend, not the Supabase project URL."
-            exit 1
-          fi
           [[ "${SUPABASE_URL:-}" =~ ^https://[A-Za-z0-9.-]+\.supabase\.co/?$ ]] || {
             echo "::error::SUPABASE_URL is missing or invalid. Add the HTTPS Supabase project URL to GitHub Actions secrets."
             exit 1
@@ -94,7 +89,6 @@ jobs:
             exit 1
           }
           {
-            printf 'KORA_API_URL=%s\n' "$KORA_API_URL"
             printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
             printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "${SUPABASE_PUBLISHABLE_KEY:-}"
             printf 'SUPABASE_ANON_KEY=%s\n' "${SUPABASE_ANON_KEY:-}"
