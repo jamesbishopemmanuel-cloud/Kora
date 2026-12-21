@@ -538,9 +538,9 @@ app.post('/functions/v1/init-payment', optionalAuth, async (req, res) => {
       tx_ref: reference,
       amount: total,
       currency: product.currency,
-      redirect_url: req.body.callback_url || ('kora://pay/callback?reference=' + encodeURIComponent(reference)),
+      redirect_url: req.body.callback_url || ('kavora://pay/callback?reference=' + encodeURIComponent(reference)),
       customer: { email: order.buyer_email, name: order.buyer_name, phonenumber: order.buyer_phone },
-      customizations: { title: 'Kora Creator Store', description: product.title },
+      customizations: { title: 'Kavora Creator Store', description: product.title },
       meta: { order_id: order.id, product_id: product.id }
     });
     const paymentJson = payment.data;
