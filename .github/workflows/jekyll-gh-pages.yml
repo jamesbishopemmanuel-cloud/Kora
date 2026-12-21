@@ -27,16 +27,18 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Inject the two public Supabase configuration values
+      - name: Inject public Supabase and Flutterwave configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
         run: |
           set -euo pipefail
           [[ "${SUPABASE_URL:-}" =~ ^https://[A-Za-z0-9.-]+\.supabase\.co/?$ ]] || { echo "::error::Missing or invalid SUPABASE_URL GitHub secret"; exit 1; }
           [[ "${SUPABASE_PUBLISHABLE_KEY:-}" == sb_publishable_* ]] || { echo "::error::Missing or invalid SUPABASE_PUBLISHABLE_KEY GitHub secret"; exit 1; }
-          export SUPABASE_URL SUPABASE_PUBLISHABLE_KEY
-          node -e 'const fs=require("fs"); const c={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY}; fs.writeFileSync("config.js","window.KAVORA_SUPABASE_CONFIG = "+JSON.stringify(c)+";\n",{mode:0o644});'
+          [[ "${FLUTTERWAVE_PUBLIC_KEY:-}" == FLWPUBK-* ]] || { echo "::error::Missing or invalid FLUTTERWAVE_PUBLIC_KEY GitHub secret"; exit 1; }
+          export SUPABASE_URL SUPABASE_PUBLISHABLE_KEY FLUTTERWAVE_PUBLIC_KEY
+          node -e 'const fs=require("fs"); const c={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY,flutterwavePublicKey:process.env.FLUTTERWAVE_PUBLIC_KEY}; fs.writeFileSync("config.js","window.KAVORA_SUPABASE_CONFIG = "+JSON.stringify(c)+";\n",{mode:0o644});'
 
       - name: Upload static Kora website
         uses: actions/upload-pages-artifact@v3
