@@ -245,6 +245,44 @@ app.get('/health', async (_req, res) => {
   }
 });
 
+// Safe connectivity probe: reports status codes only; never returns configured keys.
+app.get('/health/supabase', async (_req, res) => {
+  const base = endpoint(process.env.SUPABASE_URL);
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!base || !key) {
+    return res.status(503).json({
+      status: 'not_configured',
+      hasSupabaseUrl: Boolean(base),
+      hasPublishableKey: Boolean(key)
+    });
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(base + '/auth/v1/settings', {
+      headers: { apikey: key, Accept: 'application/json' },
+      signal: controller.signal
+    });
+    return res.status(response.ok ? 200 : 502).json({
+      status: response.ok ? 'connected' : 'supabase_rejected_request',
+      supabaseHttpStatus: response.status
+    });
+  } catch (error) {
+    console.error('Supabase connectivity probe failed:', {
+      name: error?.name || 'Error',
+      code: error?.cause?.code || null,
+      message: error?.message || 'Unknown network error'
+    });
+    return res.status(503).json({
+      status: 'network_error',
+      errorName: error?.name || 'Error',
+      networkCode: error?.cause?.code || null
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
 app.all('/rest/v1/:table', optionalAuth, async (req, res) => {
   const table = req.params.table;
   if (!TABLES.has(table)) return res.status(404).json({ error: 'Unknown Kora data resource.' });
