@@ -40,6 +40,17 @@ jobs:
           export SUPABASE_URL SUPABASE_PUBLISHABLE_KEY FLUTTERWAVE_PUBLIC_KEY
           node -e 'const fs=require("fs"); const c={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY,flutterwavePublicKey:process.env.FLUTTERWAVE_PUBLIC_KEY}; fs.writeFileSync("config.js","window.KAVORA_SUPABASE_CONFIG = "+JSON.stringify(c)+";\n",{mode:0o644});'
 
+      - name: Fail if Supabase cannot read the Flutterwave secret
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          code="$(curl --silent --show-error --output flutterwave-secret-status.json --write-out '%{http_code}' "${SUPABASE_URL%/}/functions/v1/flutterwave-payments")"
+          [[ "$code" == "200" ]] || { echo "::error::Supabase Flutterwave Edge Function is unavailable (HTTP $code)."; exit 1; }
+          node -e 'const s=require("./flutterwave-secret-status.json"); if(s.configured!==true){console.error("::error::Supabase Edge Function cannot read FLUTTERWAVE_SECRET_KEY. Add it in Supabase → Edge Functions → Secrets.");process.exit(1)}'
+          echo "Supabase Edge Function confirms the Flutterwave secret is configured."
+
       - name: Upload static Kora website
         uses: actions/upload-pages-artifact@v3
         with:
