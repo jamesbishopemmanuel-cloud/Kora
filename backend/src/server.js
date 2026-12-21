@@ -42,6 +42,20 @@ const qid = (name) => {
 };
 const endpoint = (value) => String(value || '').replace(/\/+$/, '');
 
+async function flutterwaveRequest(req, payload) {
+  const response = await fetch(endpoint(process.env.SUPABASE_URL) + '/functions/v1/flutterwave-payments', {
+    method: 'POST',
+    headers: {
+      apikey: process.env.SUPABASE_PUBLISHABLE_KEY,
+      Authorization: req.get('authorization') || '',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json().catch(() => ({}));
+  return { ok: response.ok, status: response.status, data };
+}
+
 async function columnsFor(table) {
   if (columnCache.has(table)) return columnCache.get(table);
   const result = await pool.query(
@@ -493,20 +507,17 @@ app.post('/functions/v1/init-payment', optionalAuth, async (req, res) => {
     );
     await client.query('COMMIT');
 
-    const payment = await fetch('https://api.flutterwave.com/v3/payments', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        tx_ref: reference,
-        amount: total,
-        currency: product.currency,
-        redirect_url: req.body.callback_url || ('kora://pay/callback?reference=' + encodeURIComponent(reference)),
-        customer: { email: order.buyer_email, name: order.buyer_name, phonenumber: order.buyer_phone },
-        customizations: { title: 'Kora Creator Store', description: product.title },
-        meta: { order_id: order.id, product_id: product.id }
-      })
+    const payment = await flutterwaveRequest(req, {
+      action: 'initialize',
+      tx_ref: reference,
+      amount: total,
+      currency: product.currency,
+      redirect_url: req.body.callback_url || ('kora://pay/callback?reference=' + encodeURIComponent(reference)),
+      customer: { email: order.buyer_email, name: order.buyer_name, phonenumber: order.buyer_phone },
+      customizations: { title: 'Kora Creator Store', description: product.title },
+      meta: { order_id: order.id, product_id: product.id }
     });
-    const paymentJson = await payment.json().catch(() => ({}));
+    const paymentJson = payment.data;
     if (!payment.ok || paymentJson.status !== 'success' || !paymentJson.data?.link) {
       await pool.query("UPDATE public.orders SET status = 'failed' WHERE id = $1", [order.id]);
       await pool.query("UPDATE public.transactions SET status = 'failed', gateway_response = $1 WHERE reference = $2", [paymentJson.message || 'Flutterwave initialization failed', reference]);
@@ -533,13 +544,10 @@ app.post('/functions/v1/verify-payment', optionalAuth, async (req, res) => {
     const initialOrder = orderResult.rows[0];
     if (initialOrder.buyer_id !== req.user.id && !isAdmin(req)) return res.status(403).json({ error: 'You cannot verify another customer order.' });
 
-    const verifyResponse = await fetch(
-      'https://api.flutterwave.com/v3/transactions?tx_ref=' + encodeURIComponent(reference) + '&status=successful',
-      { headers: { Authorization: 'Bearer ' + secret } }
-    );
-    const verifyJson = await verifyResponse.json().catch(() => ({}));
+    const verification = await flutterwaveRequest(req, { action: 'verify', tx_ref: reference });
+    const verifyJson = verification.data;
     const tx = Array.isArray(verifyJson.data) ? verifyJson.data[0] : verifyJson.data;
-    if (!verifyResponse.ok || verifyJson.status !== 'success' || !tx) {
+    if (!verification.ok || verifyJson.status !== 'success' || !tx) {
       return res.json({ verified: false, status: 'pending', message: 'Payment has not been verified yet.' });
     }
     if (Number(tx.amount) < Number(initialOrder.total_amount) ||
