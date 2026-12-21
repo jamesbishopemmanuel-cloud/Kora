@@ -303,6 +303,45 @@ class KoraApiClientProvider(
         .addLast(KotlinJsonAdapterFactory())
         .build()
 
+    private val refreshLock = Any()
+
+    /**
+     * Refreshes a rejected access token once, while serializing refresh-token rotation.
+     * Supabase refresh tokens are single-use, so concurrent 401 responses must not
+     * attempt to exchange the same stored refresh token at the same time.
+     */
+    private fun refreshAccessToken(rejectedAccessToken: String): String? = synchronized(refreshLock) {
+        runBlocking {
+            val latest = sessionStorage.current()
+            if (latest.authProvider != "supabase") return@runBlocking null
+
+            // Another request may already have refreshed this session.
+            val latestAccessToken = latest.accessToken.orEmpty()
+            if (latestAccessToken.isNotBlank() && latestAccessToken != rejectedAccessToken) {
+                return@runBlocking latestAccessToken
+            }
+
+            val refreshToken = latest.refreshToken.orEmpty()
+            if (refreshToken.isBlank()) return@runBlocking null
+
+            try {
+                val refreshed = supabaseAuth.refresh(refreshToken)
+                sessionStorage.saveSession(
+                    refreshed.accessToken,
+                    refreshed.refreshToken,
+                    refreshed.userId,
+                    refreshed.email.ifBlank { latest.email.orEmpty() },
+                    "supabase",
+                )
+                refreshed.accessToken
+            } catch (error: Exception) {
+                // Keep the stored session intact on network/server errors. A user can retry
+                // when connectivity returns; never erase credentials on a transient failure.
+                null
+            }
+        }
+    }
+
     private val supabaseAuthInterceptor = Interceptor { chain ->
         val original = chain.request()
         val session = runBlocking { sessionStorage.current() }
@@ -312,11 +351,33 @@ class KoraApiClientProvider(
             // including public marketplace reads made before the user signs in.
             .header("apikey", AppConfig.supabaseApiKey)
 
-        if (session.authProvider == "supabase" && !session.accessToken.isNullOrBlank()) {
-            builder.header("Authorization", "Bearer ${session.accessToken}")
+        val initialToken = if (session.authProvider == "supabase") session.accessToken else null
+        if (!initialToken.isNullOrBlank()) {
+            builder.header("Authorization", "Bearer $initialToken")
         }
 
-        chain.proceed(builder.build())
+        val firstResponse = chain.proceed(builder.build())
+        if (firstResponse.code != 401 || initialToken.isNullOrBlank()) {
+            return@Interceptor firstResponse
+        }
+
+        // Only refresh for the backend's explicit expired/invalid Supabase-session response.
+        // Other 401 responses may represent permissions or endpoint-specific authorization.
+        val errorBody = runCatching { firstResponse.peekBody(64 * 1024).string() }.getOrDefault("")
+        if (!errorBody.contains("Supabase session is invalid or expired", ignoreCase = true)) {
+            return@Interceptor firstResponse
+        }
+
+        val refreshedToken = refreshAccessToken(initialToken)
+        if (refreshedToken.isNullOrBlank()) return@Interceptor firstResponse
+
+        firstResponse.close()
+        val retry = original.newBuilder()
+            .removeHeader("Authorization")
+            .header("apikey", AppConfig.supabaseApiKey)
+            .header("Authorization", "Bearer $refreshedToken")
+            .build()
+        chain.proceed(retry)
     }
 
     private val logging = HttpLoggingInterceptor().apply {
