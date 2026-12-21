@@ -42,8 +42,8 @@ jobs:
           auth_code="$(curl --silent --show-error --output /tmp/kavora-auth-health.json --write-out '%{http_code}' --max-time 20 "${SUPABASE_URL%/}/auth/v1/health" -H "apikey: $SUPABASE_CLIENT_KEY" -H "Authorization: Bearer $SUPABASE_CLIENT_KEY")"
           [[ "$auth_code" == "200" ]] || { echo "::error::Supabase Auth health check failed (HTTP $auth_code). Verify SUPABASE_URL and its matching publishable/anon key."; exit 1; }
           [[ "${FLUTTERWAVE_PUBLIC_KEY:-}" == FLWPUBK-* ]] || { echo "::error::Missing or invalid FLUTTERWAVE_PUBLIC_KEY GitHub secret"; exit 1; }
-          export SUPABASE_URL SUPABASE_PUBLISHABLE_KEY FLUTTERWAVE_PUBLIC_KEY
-          node -e 'const fs=require("fs"); const c={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY,flutterwavePublicKey:process.env.FLUTTERWAVE_PUBLIC_KEY}; fs.writeFileSync("config.js","window.KAVORA_SUPABASE_CONFIG = "+JSON.stringify(c)+";\n",{mode:0o644});'
+          export SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_ANON_KEY FLUTTERWAVE_PUBLIC_KEY
+          node -e 'const fs=require("fs"); const c={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,flutterwavePublicKey:process.env.FLUTTERWAVE_PUBLIC_KEY}; if(!c.key) throw new Error("Supabase client key is missing"); fs.writeFileSync("config.js","window.KAVORA_SUPABASE_CONFIG = "+JSON.stringify(c)+";\\n",{mode:0o644});'
 
       - name: Fail if Supabase cannot read the Flutterwave secret
         env:
