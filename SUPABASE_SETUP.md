@@ -1,4 +1,4 @@
-# Supabase setup for Kora
+# Supabase and Flutterwave setup for Kora
 
 ## 1. Configure Auth
 
@@ -64,22 +64,16 @@ Run `postgres/schema.sql` in the Supabase SQL Editor. Keep database credentials 
 
 ## 4. GitHub Actions secrets for Android and GitHub Pages
 
-The Android APK build and GitHub Pages website deployment now require only these two public Supabase configuration values:
+Add these three values under Repository → Settings → Secrets and variables → Actions → New repository secret:
 
 - `SUPABASE_URL` — Your Supabase project URL, for example `https://project-ref.supabase.co`.
 - `SUPABASE_PUBLISHABLE_KEY` — Your Supabase publishable key, beginning with `sb_publishable_`.
+- `FLUTTERWAVE_PUBLIC_KEY` — Your Flutterwave public key, beginning with `FLWPUBK-`.
 
-The workflows stop with a clear error if either value is missing or invalid. The old legacy anon-key fallback is not used by these workflows.
+Both the Android APK workflow and GitHub Pages deployment validate these values and stop with a clear error if one is missing or invalid. The Android Gradle configuration already reads `FLUTTERWAVE_PUBLIC_KEY` from the generated `.env` file into `BuildConfig.FLUTTERWAVE_PUBLIC_KEY`. The website workflow exposes the same public key as `window.KAVORA_SUPABASE_CONFIG.flutterwavePublicKey` in its generated `config.js`.
 
-Do not add a Flutterwave Client ID, Flutterwave secret key, Supabase service-role/secret key, or database password to the Android or Pages secrets. Kora's payment flow creates hosted Flutterwave checkout sessions through its trusted server-side payment function. That function needs the Flutterwave secret configured as a server-side secret; it must never be placed in the APK or public website configuration.
+A publishable/public key is intended for client-side configuration. Never put the Flutterwave secret key, Supabase secret/service-role key, or database password in the Android app, website config, or client-side GitHub build output.
 
 ## 5. Server-side payment and download configuration
 
-For the Supabase Edge Function `kavora-payments`, configure these values in Supabase Edge Function Secrets:
-
-- `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEYS` (or the supported legacy server-side auth key configuration)
-- `SUPABASE_SECRET_KEYS` (or the supported legacy `SUPABASE_SERVICE_ROLE_KEY`)
-- `FLUTTERWAVE_SECRET_KEY`
-
-If using the separate Node.js backend, configure its database connection, Supabase server-side credentials, and Flutterwave secret on that backend host only. Never put those server credentials in GitHub Android build secrets or client-side app configuration.
+Kora's hosted-checkout payment flow still needs the Flutterwave secret key on the trusted server to initialize and verify payments. Configure `FLUTTERWAVE_SECRET_KEY` only in the backend host's environment or the relevant Supabase Edge Function Secrets. Do not substitute the public key for the secret key on the server, and do not expose the secret in the APK or public website.
