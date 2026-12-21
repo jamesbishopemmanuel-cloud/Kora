@@ -12,7 +12,7 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const secret = Deno.env.get("FLUTTERWAVE_SECRET_KEY") || "";
-  if (req.method === "GET") return json({ configured: (secret.startsWith("FLWSECK-") || secret.startsWith("FLWSECK_TEST-")) });
+  if (req.method === "GET") return json({ configured: ((secret.startsWith("FLWSECK-") || secret.startsWith("FLWSECK_TEST-")) || secret.startsWith("FLWSECK_TEST-")) });
   if (!secret.startsWith("FLWSECK-")) {
     return json({ error: "Flutterwave secret key is not configured in Supabase Edge Function Secrets." }, 503);
   }
@@ -23,7 +23,7 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
   if (!token || !supabaseUrl || !anonKey) return json({ error: "Authentication is required." }, 401);
-  const userResponse = await fetch(supabaseUrl.replace(/\\/+$/, "") + "/auth/v1/user", {
+  const userResponse = await fetch(new URL("/auth/v1/user", supabaseUrl).toString(), {
     headers: { apikey: anonKey, Authorization: "Bearer " + token },
   });
   if (!userResponse.ok) return json({ error: "Your Supabase session is invalid or expired." }, 401);
