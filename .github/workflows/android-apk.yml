@@ -85,6 +85,16 @@ jobs:
           chmod 600 .env
           echo "Public Supabase and Flutterwave configuration validated."
 
+      - name: Fail if Supabase cannot read the Flutterwave secret
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          code="$(curl --silent --show-error --output flutterwave-secret-status.json --write-out '%{http_code}' "${SUPABASE_URL%/}/functions/v1/flutterwave-payments")"
+          [[ "$code" == "200" ]] || { echo "::error::Supabase Flutterwave Edge Function is unavailable (HTTP $code)."; exit 1; }
+          node -e 'const s=require("./flutterwave-secret-status.json"); if(s.configured!==true){console.error("::error::Supabase Edge Function cannot read FLUTTERWAVE_SECRET_KEY. Add it in Supabase → Edge Functions → Secrets.");process.exit(1)}'
+          echo "Supabase Edge Function confirms the Flutterwave secret is configured."
       - name: Build APK
         run: ./gradlew --no-daemon --stacktrace clean :app:assembleDebug --no-build-cache --rerun-tasks
 
