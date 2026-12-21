@@ -1,95 +1,37 @@
-# Supabase setup for Kavora
+# Supabase setup for Kora
 
 ## 1. Configure Auth
 
 In Supabase Dashboard → Authentication → Providers, enable Email. Set the email-confirmation behavior you want. If confirmation is enabled, new users receive an email and must confirm before password sign-in works.
 
-If using password recovery, add the exact value of `SUPABASE_REDIRECT_URL` to Authentication → URL Configuration → Redirect URLs. The Android build workflow passes this value to the app.
+If using password recovery, add the exact redirect URL configured in the app to Authentication → URL Configuration → Redirect URLs.
 
-## 2. Create Kavora Storage buckets and policies
+## 2. Create Kora Storage buckets and policies
 
-Run this SQL in Supabase SQL Editor. It creates public avatar and cover buckets and a private digital-assets bucket. Each authenticated user can upload, update, and delete only objects inside a folder named with their own Supabase Auth user ID.
-
-```sql
-insert into storage.buckets (id, name, public)
-values
-  ('avatars', 'avatars', true),
-  ('product-covers', 'product-covers', true),
-  ('digital-assets', 'digital-assets', false)
-on conflict (id) do update
-set public = excluded.public;
-
-drop policy if exists "Kora users upload to own folders" on storage.objects;
-create policy "Kora users upload to own folders"
-on storage.objects for insert to authenticated
-with check (
-  bucket_id in ('avatars', 'product-covers', 'digital-assets')
-  and (storage.foldername(name))[1] = (select auth.uid())::text
-);
-
-drop policy if exists "Kora users update own files" on storage.objects;
-create policy "Kora users update own files"
-on storage.objects for update to authenticated
-using (
-  bucket_id in ('avatars', 'product-covers', 'digital-assets')
-  and (storage.foldername(name))[1] = (select auth.uid())::text
-)
-with check (
-  bucket_id in ('avatars', 'product-covers', 'digital-assets')
-  and (storage.foldername(name))[1] = (select auth.uid())::text
-);
-
-drop policy if exists "Kora users delete own files" on storage.objects;
-create policy "Kora users delete own files"
-on storage.objects for delete to authenticated
-using (
-  bucket_id in ('avatars', 'product-covers', 'digital-assets')
-  and (storage.foldername(name))[1] = (select auth.uid())::text
-);
-
-drop policy if exists "Kora users read own private assets" on storage.objects;
-create policy "Kora users read own private assets"
-on storage.objects for select to authenticated
-using (
-  bucket_id = 'digital-assets'
-  and (storage.foldername(name))[1] = (select auth.uid())::text
-);
-```
-
-Public buckets allow public object URLs for avatars and product covers. The `digital-assets` bucket stays private. Kavora's backend checks that an order is paid before generating a signed URL that expires after ten minutes.
+Run the Storage bucket and policy SQL already provided in this document's Storage setup section or your project migration. Keep the digital-assets bucket private. Public-read access should be limited to non-sensitive avatars and product covers.
 
 ## 3. Configure the database
 
-Run `postgres/schema.sql` in the Supabase SQL Editor. The Kavora Node API uses the Supabase PostgreSQL connection string through its private `DATABASE_URL` environment variable.
+Run `postgres/schema.sql` in the Supabase SQL Editor. Keep database credentials server-side; never embed a PostgreSQL connection string in the Android app or website.
 
-## 4. Android GitHub Actions secrets
+## 4. GitHub Actions secrets for Android and GitHub Pages
 
-Add these repository secrets. `SUPABASE_URL` is required, plus at least one of `SUPABASE_PUBLISHABLE_KEY` or `SUPABASE_ANON_KEY`. `KORA_API_URL` is optional:
+The Android APK build and GitHub Pages website deployment now require only these two public Supabase configuration values:
 
-- `SUPABASE_URL` — Project URL, for example `https://project-ref.supabase.co`.
-- `SUPABASE_PUBLISHABLE_KEY` — Current publishable key from the Supabase API keys page (recommended).
-- `SUPABASE_ANON_KEY` — Legacy anon/public key. The app accepts this when the publishable key is not set; you may set both, and the publishable key takes priority.
-- `SUPABASE_REDIRECT_URL` — Optional password recovery redirect URL.
-- `KORA_API_URL` — Optional override for the API base URL. Leave it unset to use `SUPABASE_URL` automatically for Supabase REST and Edge Function requests.
-- `FLUTTERWAVE_PUBLIC_KEY` — Public Flutterwave key.
+- `SUPABASE_URL` — Your Supabase project URL, for example `https://project-ref.supabase.co`.
+- `SUPABASE_PUBLISHABLE_KEY` — Your Supabase publishable key, beginning with `sb_publishable_`.
 
-The Android app sends the selected public Supabase key in the `apikey` header. It prefers `SUPABASE_PUBLISHABLE_KEY` and falls back to `SUPABASE_ANON_KEY`; neither key replaces the private server-side service-role key.
+The workflows stop with a clear error if either value is missing or invalid. The old legacy anon-key fallback is not used by these workflows.
 
-The app calls the Kavora Node API for marketplace records, checkout, payment verification, and protected downloads. If `KORA_API_URL` is empty, Kavora now automatically uses `SUPABASE_URL` instead of the invalid placeholder host `unconfigured.kora.invalid`. This removes the need for a separate API URL for Supabase REST and Edge Function endpoints. Payment and secure-download features still require their corresponding Supabase Edge Functions or a separately deployed trusted backend.
+Do not add a Flutterwave Client ID, Flutterwave secret key, Supabase service-role/secret key, or database password to the Android or Pages secrets. Kora's payment flow creates hosted Flutterwave checkout sessions through its trusted server-side payment function. That function needs the Flutterwave secret configured as a server-side secret; it must never be placed in the APK or public website configuration.
 
-## 5. Kavora API host environment
+## 5. Server-side payment and download configuration
 
-Deploy the `backend` directory as a Node.js 20+ service. Set the service start command to `npm start` and health-check path to `/health`.
+For the Supabase Edge Function `kavora-payments`, configure these values in Supabase Edge Function Secrets:
 
-Set these variables on the backend host, not in the Android app:
-
-- `DATABASE_URL` — Supabase PostgreSQL connection string.
-- `PGSSL=true` — Enable TLS if required by the selected connection string.
 - `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` — Server-only key. Never add it to Android build secrets or the APK.
-- `FLUTTERWAVE_SECRET_KEY` — Server-only Flutterwave secret.
+- `SUPABASE_PUBLISHABLE_KEYS` (or the supported legacy server-side auth key configuration)
+- `SUPABASE_SECRET_KEYS` (or the supported legacy `SUPABASE_SERVICE_ROLE_KEY`)
+- `FLUTTERWAVE_SECRET_KEY`
 
-If you deploy a separate Kavora Node API for custom server routes, set its HTTPS address as the optional `KORA_API_URL` override. Otherwise, leave it unset and use Supabase as the API base.
-
-Never put `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `FLUTTERWAVE_SECRET_KEY` in the Android app, BuildConfig, or GitHub Android build secrets.
+If using the separate Node.js backend, configure its database connection, Supabase server-side credentials, and Flutterwave secret on that backend host only. Never put those server credentials in GitHub Android build secrets or client-side app configuration.
