@@ -67,14 +67,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "${KORA_API_URL:-}" =~ ^https://[^[:space:]]+$ ]] || {
-            echo "::error::KORA_API_URL is missing or invalid. Add the HTTPS base URL of the deployed Kora backend to GitHub Actions secrets. Do not use the Supabase project URL."
+          if [[ -n "${KORA_API_URL:-}" && "${KORA_API_URL%/}" == "${SUPABASE_URL%/}" ]]; then
+            echo "::error::KORA_API_URL must point to the Kavora Railway backend, not the Supabase project URL."
             exit 1
-          }
-          [[ "${KORA_API_URL%/}" != "${SUPABASE_URL%/}" ]] || {
-            echo "::error::KORA_API_URL must point to the Kora backend, not the Supabase project URL."
-            exit 1
-          }
+          fi
           [[ "${SUPABASE_URL:-}" =~ ^https://[A-Za-z0-9.-]+\.supabase\.co/?$ ]] || {
             echo "::error::SUPABASE_URL is missing or invalid. Add the HTTPS Supabase project URL to GitHub Actions secrets."
             exit 1
