@@ -331,7 +331,7 @@ fun LandingAndExploreScreen(
                     EmptyStateView(
                         title = "Your next favourite download is waiting",
                         description = if (!uiState.isBackendConfigured) {
-                            "Set the KORA_API_URL GitHub Actions secret to browse and sell live products."
+                            "The Kavora service is not configured yet. Please try again later."
                         } else {
                             "Explore published digital products or open your Studio to create your first listing."
                         },
