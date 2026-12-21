@@ -62,6 +62,7 @@ jobs:
           KORA_API_URL: ${{ secrets.KORA_API_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           FLUTTERWAVE_PUBLIC_KEY: ${{ secrets.FLUTTERWAVE_PUBLIC_KEY }}
         shell: bash
         run: |
@@ -78,8 +79,18 @@ jobs:
             echo "::error::SUPABASE_URL is missing or invalid. Add the HTTPS Supabase project URL to GitHub Actions secrets."
             exit 1
           }
-          [[ "${SUPABASE_PUBLISHABLE_KEY:-}" == sb_publishable_* ]] || {
-            echo "::error::SUPABASE_PUBLISHABLE_KEY is missing or invalid. Add the Supabase publishable key (sb_publishable_...) to GitHub Actions secrets."
+          SUPABASE_CLIENT_KEY="${SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_ANON_KEY:-}}"
+          [[ -n "$SUPABASE_CLIENT_KEY" ]] || {
+            echo "::error::Add SUPABASE_PUBLISHABLE_KEY (sb_publishable_...) or SUPABASE_ANON_KEY (legacy anon key) to GitHub Actions secrets."
+            exit 1
+          }
+          [[ "$SUPABASE_CLIENT_KEY" != *YOUR_* ]] || {
+            echo "::error::The Supabase client key is still a placeholder."
+            exit 1
+          }
+          auth_code="$(curl --silent --show-error --output /tmp/kavora-auth-health.json --write-out '%{http_code}' --max-time 20 "${SUPABASE_URL%/}/auth/v1/health" -H "apikey: $SUPABASE_CLIENT_KEY" -H "Authorization: Bearer $SUPABASE_CLIENT_KEY")"
+          [[ "$auth_code" == "200" ]] || {
+            echo "::error::Supabase Auth health check failed (HTTP $auth_code). Verify SUPABASE_URL and the matching publishable/anon key, then check Supabase project status."
             exit 1
           }
           [[ "${FLUTTERWAVE_PUBLIC_KEY:-}" == FLWPUBK-* ]] || {
@@ -89,7 +100,8 @@ jobs:
           {
             printf 'KORA_API_URL=%s\n' "$KORA_API_URL"
             printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
-            printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "$SUPABASE_PUBLISHABLE_KEY"
+            printf 'SUPABASE_PUBLISHABLE_KEY=%s\n' "${SUPABASE_PUBLISHABLE_KEY:-}"
+            printf 'SUPABASE_ANON_KEY=%s\n' "${SUPABASE_ANON_KEY:-}"
             printf 'FLUTTERWAVE_PUBLIC_KEY=%s\n' "$FLUTTERWAVE_PUBLIC_KEY"
           } > .env
           chmod 600 .env
