@@ -4,11 +4,59 @@
 
 In Supabase Dashboard → Authentication → Providers, enable Email. Set the email-confirmation behavior you want. If confirmation is enabled, new users receive an email and must confirm before password sign-in works.
 
-If using password recovery, add the exact redirect URL configured in the app to Authentication → URL Configuration → Redirect URLs.
+If using password recovery, add the exact value of `SUPABASE_REDIRECT_URL` to Authentication → URL Configuration → Redirect URLs.
 
 ## 2. Create Kora Storage buckets and policies
 
-Run the Storage bucket and policy SQL already provided in this document's Storage setup section or your project migration. Keep the digital-assets bucket private. Public-read access should be limited to non-sensitive avatars and product covers.
+Run this SQL in Supabase SQL Editor. It creates public avatar and cover buckets and a private digital-assets bucket. Each authenticated user can upload, update, and delete only objects inside a folder named with their own Supabase Auth user ID.
+
+```sql
+insert into storage.buckets (id, name, public)
+values
+  ('avatars', 'avatars', true),
+  ('product-covers', 'product-covers', true),
+  ('digital-assets', 'digital-assets', false)
+on conflict (id) do update
+set public = excluded.public;
+
+drop policy if exists "Kora users upload to own folders" on storage.objects;
+create policy "Kora users upload to own folders"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id in ('avatars', 'product-covers', 'digital-assets')
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Kora users update own files" on storage.objects;
+create policy "Kora users update own files"
+on storage.objects for update to authenticated
+using (
+  bucket_id in ('avatars', 'product-covers', 'digital-assets')
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+)
+with check (
+  bucket_id in ('avatars', 'product-covers', 'digital-assets')
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Kora users delete own files" on storage.objects;
+create policy "Kora users delete own files"
+on storage.objects for delete to authenticated
+using (
+  bucket_id in ('avatars', 'product-covers', 'digital-assets')
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Kora users read own private assets" on storage.objects;
+create policy "Kora users read own private assets"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'digital-assets'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+```
+
+Public buckets allow public object URLs for avatars and product covers. The `digital-assets` bucket stays private. Paid downloads must be delivered only after the server verifies the order.
 
 ## 3. Configure the database
 
